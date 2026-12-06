@@ -29,9 +29,9 @@ BiliTVNative 接口修复版。原项目 BiliTVNative 因 B 站 playurl 接口�
 
 ## 下载
 
-Release APK 位于仓库 `releases/` 目录：
+APK 请前往 [Releases](../../releases) 页面下载：
 
-- `releases/BiliTVNative-v1.0.2-armeabi-v7a.apk`（TV 常用 32 位）
+- `BiliTVNative-v1.0.2-fix-armeabi-v7a.apk`（TV 常用 32 位）
 
 ---
 
