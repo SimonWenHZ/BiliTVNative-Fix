@@ -1,11 +1,12 @@
 package com.kirin.bilitv.core.network
 
 object BiliHeaders {
-  const val UserAgent =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36"
+  val UserAgent: String get() = DesktopUserAgent.userAgent
   const val Referer = "https://www.bilibili.com/"
   const val Origin = "https://www.bilibili.com"
   const val SpaceOrigin = "https://space.bilibili.com"
+  const val SpaceReferer = "https://space.bilibili.com/"
+  const val AcceptLanguage = DesktopUserAgent.ACCEPT_LANGUAGE
   const val OmitRefererHeader = "X-BiliTV-Omit-Referer"
   const val OmitRefererValue = "1"
 

@@ -267,11 +267,7 @@ private fun SettingsBehaviorColumn(
         val configuredPreference = settings.playbackCodecPreference.takeIf { preference ->
           preference in codecOptions
         } ?: PlaybackCodecPreference.Auto
-        val effectivePreference = if (settings.lowSpecMode) {
-          PlaybackCodecPreference.H264
-        } else {
-          configuredPreference
-        }
+        val effectivePreference = configuredPreference
         SettingsOptionRow(
           title = stringResource(R.string.settings_playback_codec_title),
           description = stringResource(R.string.settings_playback_codec_description),

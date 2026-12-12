@@ -5,9 +5,11 @@ import com.kirin.bilitv.core.network.BiliHeaders
 data class BiliPlaybackHeaders(
   val sessData: String?,
   val biliJct: String?,
+  val buvid3: String? = null,
+  val buvid4: String? = null,
 ) {
   val cookie: String?
-    get() = BiliHeaders.cookie(sessData, biliJct)
+    get() = BiliHeaders.cookie(sessData, biliJct, buvid3, buvid4)
 
   fun asMap(includeCookie: Boolean = true): Map<String, String> {
     return buildMap {

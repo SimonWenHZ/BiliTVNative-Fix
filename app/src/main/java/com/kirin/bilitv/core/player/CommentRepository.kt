@@ -1,5 +1,7 @@
 package com.kirin.bilitv.core.player
 
+import com.kirin.bilitv.core.auth.WbiKeyRepository
+import com.kirin.bilitv.core.auth.WbiSigner
 import com.kirin.bilitv.core.network.BiliApiClient
 import com.kirin.bilitv.core.network.BiliApiEndpoints
 import com.kirin.bilitv.core.network.BiliNumberParser
@@ -17,6 +19,8 @@ import kotlinx.serialization.json.JsonObject
 
 internal class CommentRepository(
   private val apiClient: BiliApiClient,
+  private val wbiKeyRepository: WbiKeyRepository,
+  private val wbiSigner: WbiSigner,
   private val sessionStore: SessionStore,
 ) {
   suspend fun getComments(aid: Long): List<PlayerComment> {
@@ -24,18 +28,25 @@ internal class CommentRepository(
     val sessData = sessionStore.sessData.first()
     val biliJct = sessionStore.biliJct.first()
     val primaryComments = runCatching {
+      val keys = wbiKeyRepository.ensureKeys(sessData)
+      val baseParams = mapOf(
+        "type" to ArchiveReplyType,
+        "oid" to aid.toString(),
+        "mode" to ReplyModeHot,
+        "ps" to PageSize,
+        "plat" to ReplyPlatformWeb,
+        "web_location" to ReplyWebLocation,
+        "seek_rpid" to FirstReplyId,
+        "pagination_str" to FirstPagePagination,
+      )
+      val signedParams = if (keys != null) {
+        wbiSigner.sign(baseParams, keys.imgKey, keys.subKey)
+      } else {
+        baseParams
+      }
       val root = apiClient.getJson(
         url = BiliApiEndpoints.ArchiveRepliesMain,
-        params = mapOf(
-          "type" to ArchiveReplyType,
-          "oid" to aid.toString(),
-          "mode" to ReplyModeHot,
-          "ps" to PageSize,
-          "plat" to ReplyPlatformWeb,
-          "web_location" to ReplyWebLocation,
-          "seek_rpid" to FirstReplyId,
-          "pagination_str" to FirstPagePagination,
-        ),
+        params = signedParams,
         sessData = sessData,
         biliJct = biliJct,
       ).rootObject()

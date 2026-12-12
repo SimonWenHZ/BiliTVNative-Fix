@@ -57,7 +57,7 @@ import com.kirin.bilitv.core.image.buildVideoThumbnailRequest
 import com.kirin.bilitv.core.i18n.ChineseTextConverters
 import com.kirin.bilitv.core.network.VideoRepository
 import com.kirin.bilitv.core.player.CodecCapabilityProbe
-import com.kirin.bilitv.core.player.PlaybackCodecPreference
+import com.kirin.bilitv.core.player.PlaybackQualityPreference
 import com.kirin.bilitv.core.player.PlaybackRepository
 import com.kirin.bilitv.core.player.PlaybackRequest
 import com.kirin.bilitv.core.player.DanmakuSettingsStore
@@ -184,11 +184,7 @@ fun BiliTvApp(
   val activeLiquidGlassBackdrop = liquidGlassBackdrop.takeIf {
     performancePolicy.liquidGlassCardsEnabled && liquidGlassCardsSupported
   }
-  val effectivePlaybackCodecPreference = if (settings.lowSpecMode) {
-    PlaybackCodecPreference.H264
-  } else {
-    settings.playbackCodecPreference
-  }
+  val effectivePlaybackCodecPreference = settings.playbackCodecPreference
   val recommendViewModel: RecommendViewModel = viewModel(
     factory = remember(videoRepository) {
       RecommendViewModel.factory(videoRepository)

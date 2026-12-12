@@ -48,6 +48,67 @@ internal class PlayerLoadStateHolder(
   )
     private set
 
+  /** 编码失败自动回退：被强制使用的编码；null 表示沿用用户偏好。 */
+  private var forcedCodec: PlaybackCodecPreference? = null
+  private var codecFallbackAttempted = false
+  private var fallbackStartPositionMs = 0L
+
+  /** 解码失败逐级降清晰度：最近一次可用清晰度列表，以及已降级的档位数。 */
+  private var lastQualities: List<PlaybackQuality> = emptyList()
+  private var qualityDowngradeStep = 0
+
+  /** 新视频/主动切换清晰度时，允许重新做一次编码回退与清晰度降级。 */
+  private fun resetCodecFallback() {
+    forcedCodec = null
+    codecFallbackAttempted = false
+    fallbackStartPositionMs = 0L
+    lastQualities = emptyList()
+    qualityDowngradeStep = 0
+  }
+
+  /**
+   * 源/解码错误时把编码强制切到 [PlaybackCodecPreference.H264]。
+   * 同一视频只回退一次；返回 true 表示已安排回退并重试。
+   */
+  fun requestCodecFallback(
+    currentPositionMs: Long,
+    requestedPreference: PlaybackCodecPreference,
+  ): Boolean {
+    if (codecFallbackAttempted) return false
+    if (requestedPreference == PlaybackCodecPreference.H264) return false
+    if (forcedCodec == PlaybackCodecPreference.H264) return false
+    forcedCodec = PlaybackCodecPreference.H264
+    codecFallbackAttempted = true
+    fallbackStartPositionMs = currentPositionMs.coerceAtLeast(0L)
+    viewState = viewState.copy(
+      screenState = PlayerScreenState.Loading,
+      retryToken = viewState.retryToken + 1L,
+    )
+    return true
+  }
+
+  /**
+   * 解码失败后把清晰度降一档（高→低）。返回降级后的清晰度；已是最低档时返回 null。
+   * 保留当前播放位置，编码回退状态不重置。
+   */
+  fun requestQualityDowngrade(currentPositionMs: Long): PlaybackQuality? {
+    val current = viewState.selectedQuality ?: lastQualities.firstOrNull() ?: return null
+    val index = lastQualities.indexOfFirst { it.id == current.id }
+    val next = lastQualities.getOrNull(index + 1) ?: return null
+    qualityDowngradeStep++
+    fallbackStartPositionMs = currentPositionMs.coerceAtLeast(0L)
+    viewState = viewState.copy(
+      activeRequest = viewState.activeRequest.copy(
+        preferredQualityId = next.id,
+        startPositionMs = fallbackStartPositionMs,
+      ),
+      selectedQuality = next,
+      screenState = PlayerScreenState.Loading,
+      retryToken = viewState.retryToken + 1,
+    )
+    return next
+  }
+
   suspend fun load(
     codecPreference: PlaybackCodecPreference,
     qualityPreference: PlaybackQualityPreference,
@@ -72,9 +133,14 @@ internal class PlayerLoadStateHolder(
         }
       }
 
-      val cid = effectiveRequest.cid.takeIf { it > 0L }
-        ?: videoMetadata?.cid?.takeIf { it > 0L }
-        ?: playbackRepository.resolveCid(effectiveRequest.bvid)
+      // 传入的 cid 可能是搜索/历史里残留的旧分P（稿件被重新上传后旧 cid 已失效）；
+      // 只在它仍属于当前稿件分P 时采用，否则回退到 metadata 给出的当前有效 cid。
+      val requestCid = effectiveRequest.cid
+      val cid = when {
+        requestCid > 0L && videoMetadata.hasEpisodeCid(requestCid) -> requestCid
+        else -> videoMetadata?.cid?.takeIf { it > 0L }
+          ?: playbackRepository.resolveCid(effectiveRequest.bvid)
+      }
       if (cid <= 0L) {
         fail(missingCidMessage)
         return null
@@ -87,9 +153,10 @@ internal class PlayerLoadStateHolder(
       if (viewState.activeRequest != loadRequest) return null
       viewState = viewState.copy(displayRequest = resolvedRequest)
 
+      val effectiveCodec = forcedCodec ?: codecPreference
       val info = playbackRepository.getPlaybackInfo(
         request = resolvedRequest,
-        codecPreference = codecPreference,
+        codecPreference = effectiveCodec,
         qualityPreference = qualityPreference,
       )
       if (info.videoTracks.isEmpty() || info.audioTracks.isEmpty()) {
@@ -97,16 +164,18 @@ internal class PlayerLoadStateHolder(
         return null
       }
 
-      val requestedStartPositionMs = if (resolvedRequest.preferredQualityId != null || resolvedRequest.forceStartPosition) {
-        resolvedRequest.startPositionMs
-      } else {
-        playbackRepository.getSavedProgress(info.bvid, info.cid)?.positionMs
+      val requestedStartPositionMs = when {
+        forcedCodec != null -> fallbackStartPositionMs
+        resolvedRequest.preferredQualityId != null || resolvedRequest.forceStartPosition ->
+          resolvedRequest.startPositionMs
+        else -> playbackRepository.getSavedProgress(info.bvid, info.cid)?.positionMs
           ?: resolvedRequest.startPositionMs
       }
       val readyState = PlayerScreenState.Ready(
         info = info,
         startPositionMs = requestedStartPositionMs,
       )
+      lastQualities = info.qualities
       if (viewState.activeRequest == loadRequest) {
         viewState = viewState.copy(
           screenState = readyState,
@@ -134,6 +203,7 @@ internal class PlayerLoadStateHolder(
   }
 
   fun startPlaybackRequest(nextRequest: PlaybackRequest, clearMetadata: Boolean) {
+    resetCodecFallback()
     viewState = viewState.copy(
       activeRequest = nextRequest,
       displayRequest = nextRequest,
@@ -144,6 +214,7 @@ internal class PlayerLoadStateHolder(
   }
 
   fun selectQuality(quality: PlaybackQuality, startPositionMs: Long) {
+    resetCodecFallback()
     viewState = viewState.copy(
       activeRequest = viewState.activeRequest.copy(
         startPositionMs = startPositionMs,

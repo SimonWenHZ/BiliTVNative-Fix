@@ -19,7 +19,13 @@ class AuthRepository(
   private val sessionStore: SessionStore,
 ) {
   suspend fun generateTvQrCode(): TvQrCode {
-    val params = tvLoginSigner.sign(mapOf(LocalIdParam to LocalId))
+    val params = tvLoginSigner.sign(
+      mapOf(
+        LocalIdParam to LocalId,
+        PlatformParam to PlatformAndroid,
+        MobiAppParam to MobiAppAndroidHd,
+      ),
+    )
     val root = apiClient.postJson(
       url = BiliApiEndpoints.TvQrCode,
       params = params,
@@ -147,6 +153,10 @@ class AuthRepository(
   private companion object {
     const val LocalIdParam = "local_id"
     const val LocalId = "0"
+    const val PlatformParam = "platform"
+    const val PlatformAndroid = "android"
+    const val MobiAppParam = "mobi_app"
+    const val MobiAppAndroidHd = "android_hd"
   }
 }
 

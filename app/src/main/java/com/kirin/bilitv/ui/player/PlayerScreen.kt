@@ -83,6 +83,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -1078,6 +1079,31 @@ fun PlayerScreen(
   DisposableEffect(player) {
     val listener = object : Player.Listener {
       override fun onPlayerError(error: PlaybackException) {
+        val exoError = error as? ExoPlaybackException
+        Log.w(
+          PlayerPlaybackLogTag,
+          "playback error type=${exoError?.type} code=${error.errorCode} " +
+            "(${error.errorCodeName}) cause=${error.cause?.javaClass?.simpleName}",
+        )
+        if (!isCodecFallbackEligible(exoError)) {
+          playerLoadStateHolder.fail(error.message.orEmpty())
+          return
+        }
+        val fallbackPosition = playbackPositionState.longValue
+        // 先做一次编码回退：H265 -> H264
+        if (playerLoadStateHolder.requestCodecFallback(fallbackPosition, playbackCodecPreference)) {
+          Log.i(PlayerPlaybackLogTag, "playback error -> 自动回退 H264")
+          return
+        }
+        // 编码已兜底过仍失败，逐级降清晰度：4K -> 1080p -> 720p
+        val downgraded = playerLoadStateHolder.requestQualityDowngrade(fallbackPosition)
+        if (downgraded != null) {
+          Log.i(
+            PlayerPlaybackLogTag,
+            "playback error -> 自动降清晰度 qn=${downgraded.id} (${downgraded.description})",
+          )
+          return
+        }
         playerLoadStateHolder.fail(error.message.orEmpty())
       }
 
@@ -1827,15 +1853,15 @@ private fun buildDashManifest(info: PlaybackInfo): String {
 }
 
 private fun PlaybackTrack.toRepresentation(adaptationSetId: String, contentType: String): String {
-  val escapedUrl = baseUrl.escapeXml()
   val dimensions = if (contentType == "video") {
     """ width="$width" height="$height""""
   } else {
     ""
   }
+  val baseUrlElements = (listOf(baseUrl) + backupUrls).joinToString("\n") { "<BaseURL>${it.escapeXml()}</BaseURL>" }
   return """
     <Representation id="${adaptationSetId}_$id" bandwidth="$bandwidth" codecs="${codecs.escapeXml()}"$dimensions>
-      <BaseURL>$escapedUrl</BaseURL>
+      $baseUrlElements
       <SegmentBase indexRange="${segmentBase.indexRange.escapeXml()}">
         <Initialization range="${segmentBase.initializationRange.escapeXml()}" />
       </SegmentBase>
@@ -2348,6 +2374,14 @@ private const val AirJumpCompletionToastSuppressMs = 1_500L
 private const val AirJumpRewindResetThresholdMs = 2_000L
 private const val AirJumpRewindResetLeadMs = 1_000L
 private const val PlayerDanmakuLogTag = "BiliTVNative:Danmaku"
+private const val PlayerPlaybackLogTag = "BiliTVNative:Playback"
+
+/** 源/网络/渲染解码类错误才允许编码回退；意外、远端命令等换编码也救不了。 */
+private fun isCodecFallbackEligible(error: ExoPlaybackException?): Boolean = when (error?.type) {
+  ExoPlaybackException.TYPE_SOURCE,
+  ExoPlaybackException.TYPE_RENDERER -> true
+  else -> false
+}
 private val DanmakuOpacityOptions = listOf(0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f)
 private val DanmakuFontSizeOptions = listOf(16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36)
 private val DanmakuAreaOptions = listOf(0.25f, 0.5f, 0.75f, 1.0f)
