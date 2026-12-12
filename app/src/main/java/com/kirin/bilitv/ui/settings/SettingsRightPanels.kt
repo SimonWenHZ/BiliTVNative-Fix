@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +104,12 @@ internal fun SettingsAboutColumn(
 ) {
   val homeColors = LocalHomeColors.current
   val performancePolicy = LocalBiliPerformancePolicy.current
+  val context = LocalContext.current
+  val versionName = remember(context) {
+    runCatching {
+      context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull()
+  }
   val panelShape = RoundedCornerShape(BiliRadius.Panel)
   val projectUrl = SettingsAboutProjectUrl
   val qrBitmap = remember(projectUrl) {
@@ -133,7 +140,10 @@ internal fun SettingsAboutColumn(
       verticalArrangement = Arrangement.spacedBy(BiliSpacing.Lg),
     ) {
       Text(
-        text = stringResource(R.string.settings_about_title),
+        text = buildString {
+          append(stringResource(R.string.settings_about_title))
+          if (!versionName.isNullOrBlank()) append("  v").append(versionName)
+        },
         color = homeColors.textSecondary,
         fontSize = BiliTypography.SectionTitle,
         fontWeight = FontWeight.Bold,
