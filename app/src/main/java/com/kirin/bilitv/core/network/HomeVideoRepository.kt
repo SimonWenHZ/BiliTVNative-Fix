@@ -31,23 +31,19 @@ internal class HomeVideoRepository(
 
   suspend fun getRecommendVideos(idx: Int = 0): List<VideoSummary> {
     val sessData = sessionStore.sessData.first()
-    val keys = wbiKeyRepository.ensureKeys(sessData)
 
-    val params = mutableMapOf(
+    // 对齐 MyTVB：推荐流走非 WBI 的 web 接口（index/top/feed/rcmd），不做 WBI 签名。
+    val params = mapOf(
       "fresh_idx" to idx.toString(),
-      "fresh_type" to "4",
       "ps" to "20",
+      "feed_version" to "V1",
+      "fresh_type" to "3",
+      "plat" to "1",
     )
-
-    val signedParams = if (keys != null) {
-      wbiSigner.sign(params, keys.imgKey, keys.subKey)
-    } else {
-      params
-    }
 
     val root = apiClient.getJson(
       url = BiliApiEndpoints.Recommend,
-      params = signedParams,
+      params = params,
       sessData = sessData,
     ).rootObject()
     root.requireBiliCodeOk("recommend")

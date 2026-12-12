@@ -1,49 +1,46 @@
 package com.kirin.bilitv.core.network
 
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.brotli.BrotliInterceptor
 
 class BiliHttpClientFactory {
-  fun createApiClient(): OkHttpClient {
-    return baseBuilder()
-      .addInterceptor(BrotliInterceptor)
-      .addInterceptor { chain ->
-        val request = chain.request()
-        val omitReferer = request.header(BiliHeaders.OmitRefererHeader) == BiliHeaders.OmitRefererValue
-        val builder = request.newBuilder()
-          .removeHeader(BiliHeaders.OmitRefererHeader)
-          .header("User-Agent", request.header("User-Agent") ?: BiliHeaders.UserAgent)
-        if (omitReferer) {
-          builder.removeHeader("Referer")
-        } else {
-          builder.header("Referer", request.header("Referer") ?: BiliHeaders.Referer)
-        }
-        val enriched = builder.build()
-        chain.proceed(enriched)
-      }
-      .build()
-  }
 
-  fun createPlaybackClient(): OkHttpClient {
-    return baseBuilder()
-      .addInterceptor { chain ->
-        val request = chain.request()
-        val enriched = request.newBuilder()
-          .header("User-Agent", request.header("User-Agent") ?: BiliHeaders.UserAgent)
-          .header("Referer", request.header("Referer") ?: BiliHeaders.Referer)
-          .header("Origin", request.header("Origin") ?: BiliHeaders.Origin)
-          .build()
-        chain.proceed(enriched)
-      }
-      .build()
-  }
+  private val cookieJar = BiliCookieJar()
 
-  private fun baseBuilder(): OkHttpClient.Builder {
-    return OkHttpClient.Builder()
-      .connectTimeout(NetworkTimeoutSeconds, TimeUnit.SECONDS)
-      .readTimeout(NetworkTimeoutSeconds, TimeUnit.SECONDS)
-      .writeTimeout(NetworkTimeoutSeconds, TimeUnit.SECONDS)
+  fun createApiClient(): OkHttpClient = baseBuilder()
+    .addInterceptor(BrowserHeaderInterceptor(cookieJar))
+    .addInterceptor(TvLoginHeaderInterceptor())
+    .addInterceptor(DeflateInterceptor())
+    .addInterceptor(BrotliInterceptor)
+    .build()
+
+  fun createPlaybackClient(): OkHttpClient = baseBuilder()
+    .addInterceptor(BrowserHeaderInterceptor(cookieJar))
+    .addInterceptor(TvLoginHeaderInterceptor())
+    .addInterceptor(DeflateInterceptor())
+    .addInterceptor(BrotliInterceptor)
+    .build()
+
+  private fun baseBuilder(): OkHttpClient.Builder = OkHttpClient.Builder()
+    .cookieJar(cookieJar)
+    .dns(ipv4OnlyDns())
+    .connectTimeout(NetworkTimeoutSeconds, TimeUnit.SECONDS)
+    .readTimeout(NetworkTimeoutSeconds, TimeUnit.SECONDS)
+    .writeTimeout(NetworkTimeoutSeconds, TimeUnit.SECONDS)
+
+  private fun ipv4OnlyDns(): Dns = object : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+      val host = hostname.trim()
+      if (host.isBlank()) throw UnknownHostException("hostname is blank")
+      val addresses = Dns.SYSTEM.lookup(host)
+      val ipv4 = addresses.filterIsInstance<Inet4Address>()
+      return ipv4.ifEmpty { addresses }
+    }
   }
 
   private companion object {

@@ -7,6 +7,7 @@ import com.kirin.bilitv.core.auth.WbiKeyRepository
 import com.kirin.bilitv.core.auth.WbiSigner
 import com.kirin.bilitv.core.cache.AppCacheManager
 import com.kirin.bilitv.core.network.BiliApiClient
+import com.kirin.bilitv.core.network.DeviceBuvidRepository
 import com.kirin.bilitv.core.network.BiliHttpClientFactory
 import com.kirin.bilitv.core.network.VideoRepository
 import com.kirin.bilitv.core.player.CodecCapabilityProbe
@@ -45,6 +46,10 @@ class AppContainer(context: Context) {
     apiClient = apiClient,
     keyStore = wbiKeyStore,
   )
+  val deviceBuvidRepository: DeviceBuvidRepository = DeviceBuvidRepository(
+    apiClient = apiClient,
+    sessionStore = sessionStore,
+  )
   val videoRepository: VideoRepository = VideoRepository(
     apiClient = apiClient,
     wbiKeyRepository = wbiKeyRepository,
@@ -56,6 +61,7 @@ class AppContainer(context: Context) {
     wbiKeyRepository = wbiKeyRepository,
     wbiSigner = wbiSigner,
     sessionStore = sessionStore,
+    deviceBuvid = deviceBuvidRepository,
     codecCapabilityProbe = codecCapabilityProbe,
     progressStore = PlaybackProgressStore(appContext),
   )

@@ -19,6 +19,11 @@ internal class UserFeedRepository(
       url = BiliApiEndpoints.DynamicFeed,
       params = buildMap {
         put("type", "all")
+        put("timezone_offset", "-480")
+        put("platform", "web")
+        put("features", DynamicAllFeatures)
+        put("web_location", DynamicWebLocation)
+        put("page", "1")
         if (offset.isNotBlank()) {
           put("offset", offset)
         }
@@ -55,6 +60,7 @@ internal class UserFeedRepository(
       url = BiliApiEndpoints.HistoryCursor,
       params = buildMap {
         put("ps", pageSize.toString())
+        put("business", "")
         if (viewAt > 0L) {
           put("view_at", viewAt.toString())
         }
@@ -95,3 +101,7 @@ data class HistoryFeedPage(
   val nextMax: Long,
   val hasMore: Boolean,
 )
+
+private const val DynamicAllFeatures =
+  "itemOpusStyle,listOnlyfans,opusBigCover,onlyfansVote,decorationCard,onlyfansAssetsV2,forwardListHidden,ugcDelete"
+private const val DynamicWebLocation = "333.1365"

@@ -195,7 +195,6 @@ internal fun SettingsToggleRow(
 internal fun CodecCapability.playbackCodecOptions(): List<PlaybackCodecPreference> {
   return buildList {
     add(PlaybackCodecPreference.Auto)
-    if (supportsAv1) add(PlaybackCodecPreference.Av1)
     if (supportsH265) add(PlaybackCodecPreference.H265)
     if (supportsH264) add(PlaybackCodecPreference.H264)
   }
