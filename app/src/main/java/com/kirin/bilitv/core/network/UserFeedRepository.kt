@@ -1,5 +1,6 @@
 package com.kirin.bilitv.core.network
 
+import com.kirin.bilitv.core.model.FollowedUp
 import com.kirin.bilitv.core.model.VideoSummary
 import com.kirin.bilitv.core.storage.SessionStore
 import kotlinx.coroutines.flow.first
@@ -44,6 +45,46 @@ internal class UserFeedRepository(
       offset = data.string("offset"),
       hasMore = data.boolean("has_more"),
     )
+  }
+
+  suspend fun getFollowedUpers(
+    orderType: String? = FollowedUpOrderMostVisited,
+    pageSize: Int = FollowedUpPageSize,
+  ): List<FollowedUp> {
+    val session = sessionStore.session.first()
+    val sessData = session.sessData
+    val selfMid = session.mid ?: 0L
+    if (sessData.isNullOrBlank() || selfMid <= 0L) {
+      return emptyList()
+    }
+
+    val root = apiClient.getJson(
+      url = BiliApiEndpoints.RelationFollowings,
+      params = buildMap {
+        put("vmid", selfMid.toString())
+        put("pn", "1")
+        put("ps", pageSize.toString())
+        put("order", "desc")
+        if (!orderType.isNullOrBlank()) {
+          put("order_type", orderType)
+        }
+      },
+      sessData = sessData,
+    ).rootObject()
+    root.requireBiliCodeOk("followings")
+
+    val data = root.obj("data") ?: return emptyList()
+    val list = data["list"] as? JsonArray ?: return emptyList()
+    return list
+      .mapNotNull { it.asObjectOrNull() }
+      .map { json ->
+        FollowedUp(
+          mid = json.long("mid"),
+          uname = json.string("uname"),
+          face = normalizeFaceUrl(json.string("face")),
+          sign = json.string("sign"),
+        )
+      }
   }
 
   suspend fun getHistoryPage(
@@ -105,3 +146,13 @@ data class HistoryFeedPage(
 private const val DynamicAllFeatures =
   "itemOpusStyle,listOnlyfans,opusBigCover,onlyfansVote,decorationCard,onlyfansAssetsV2,forwardListHidden,ugcDelete"
 private const val DynamicWebLocation = "333.1365"
+private const val FollowedUpOrderMostVisited = "attention"
+private const val FollowedUpPageSize = 50
+
+private fun normalizeFaceUrl(url: String): String {
+  return when {
+    url.startsWith("//") -> "https:$url"
+    url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
+    else -> url
+  }
+}

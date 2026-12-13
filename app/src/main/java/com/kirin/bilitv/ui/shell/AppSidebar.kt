@@ -73,6 +73,7 @@ internal fun AppSidebar(
   onDestinationSelected: (AppDestination) -> Unit,
   shouldAutoConfirmDestination: (AppDestination) -> Boolean,
   onMoveRight: (AppDestination) -> Boolean,
+  focusLockedDestination: AppDestination? = null,
 ) {
   val homeColors = LocalHomeColors.current
   val performancePolicy = LocalBiliPerformancePolicy.current
@@ -151,11 +152,14 @@ internal fun AppSidebar(
       verticalArrangement = Arrangement.spacedBy(BiliSizing.SidebarNavGroupSpacing),
     ) {
       AppDestination.entries.forEach { destination ->
+        val locked = focusLockedDestination != null && destination != focusLockedDestination
         AppNavItem(
           destination = destination,
           selected = !accountSelected && selectedDestination == destination,
           autoConfirmOnFocus = shouldAutoConfirmDestination(destination),
-          modifier = Modifier.focusRequester(navFocusRequesters.getValue(destination)),
+          modifier = Modifier
+            .focusProperties { canFocus = !locked }
+            .focusRequester(navFocusRequesters.getValue(destination)),
           onClick = {
             onDestinationSelected(destination)
           },

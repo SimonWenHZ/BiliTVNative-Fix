@@ -24,6 +24,7 @@ internal fun TvAppScaffold(
   onDestinationSelected: (AppDestination) -> Unit,
   shouldAutoConfirmDestination: (AppDestination) -> Boolean,
   onMoveRight: (AppDestination) -> Boolean,
+  focusLockedDestination: AppDestination? = null,
   content: @Composable () -> Unit,
 ) {
   Row(
@@ -42,6 +43,7 @@ internal fun TvAppScaffold(
       onDestinationSelected = onDestinationSelected,
       shouldAutoConfirmDestination = shouldAutoConfirmDestination,
       onMoveRight = onMoveRight,
+      focusLockedDestination = focusLockedDestination,
     )
     Box(
       modifier = if (contentPaddingEnabled) {

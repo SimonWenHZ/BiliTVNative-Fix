@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.kirin.bilitv.core.model.FollowedUp
 import com.kirin.bilitv.core.network.VideoRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -19,6 +20,9 @@ internal class DynamicFeedViewModel(
   private val _viewState = MutableStateFlow(UserFeedViewState())
   val viewState: StateFlow<UserFeedViewState> = _viewState.asStateFlow()
 
+  private val _followedUps = MutableStateFlow<List<FollowedUp>>(emptyList())
+  val followedUps: StateFlow<List<FollowedUp>> = _followedUps.asStateFlow()
+
   private var nextOffset = ""
   private var loadedOnce = false
   private var handledManualRefreshKey = 0
@@ -30,6 +34,8 @@ internal class DynamicFeedViewModel(
     if (!forceRefresh && loadedOnce) {
       return
     }
+
+    refreshFollowedUps()
 
     val requestId = ++firstPageRequestId
     nextOffset = ""
@@ -78,6 +84,14 @@ internal class DynamicFeedViewModel(
 
   fun retry() {
     loadFirstPage(forceRefresh = true)
+  }
+
+  private fun refreshFollowedUps() {
+    viewModelScope.launch {
+      runCatching { videoRepository.getFollowedUpers() }
+        .onSuccess { _followedUps.value = it }
+        .onFailure { _followedUps.value = emptyList() }
+    }
   }
 
   fun loadNextPage() {

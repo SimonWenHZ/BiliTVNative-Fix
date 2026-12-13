@@ -6,11 +6,13 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kirin.bilitv.R
+import com.kirin.bilitv.core.model.FollowedUp
 import com.kirin.bilitv.core.model.VideoSummary
 import com.kirin.bilitv.ui.common.FeedStatusScreen
 import com.kirin.bilitv.ui.common.VideoGridSkeleton
@@ -40,6 +42,7 @@ internal fun DynamicFeedScreen(
   onRestoreFocusHandled: (Int) -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  onUpSelected: (FollowedUp) -> Unit,
 ) {
   if (!isLoggedIn) {
     FeedStatusScreen(message = stringResource(R.string.dynamic_signed_out))
@@ -47,6 +50,8 @@ internal fun DynamicFeedScreen(
   }
 
   val viewState by viewModel.viewState.collectAsStateWithLifecycle()
+  val followedUps by viewModel.followedUps.collectAsStateWithLifecycle()
+  val upRowRequester = remember { FocusRequester() }
 
   LaunchedEffect(viewModel, autoRefreshOnSwitch) {
     val returningFromPlayback = restoreFocusRequestKey > 0
@@ -62,32 +67,47 @@ internal fun DynamicFeedScreen(
     }
   }
 
-  UserFeedContent(
-    state = viewState.state,
-    emptyMessage = stringResource(R.string.dynamic_empty),
-    failedMessage = { message -> stringResource(R.string.dynamic_failed_with_message, message) },
-    cardMode = VideoCardMode.Dynamic,
-    firstItemFocusRequester = firstItemFocusRequester,
-    restoredFocusIndex = focusState.focusedVideoIndex,
-    restoredFocusKey = focusState.focusedVideoKey,
-    restoreFocusRequestKey = restoreFocusRequestKey,
-    onRestoreFocusHandled = onRestoreFocusHandled,
-    onFocusedIndexChange = { index, video ->
-      focusState.focusedVideoIndex = index
-      focusState.focusedVideoKey = video.focusRestoreKey()
-    },
-    onRetry = {
-      focusState.clear()
-      viewModel.retry()
-    },
-    onLoadMore = viewModel::loadNextPage,
-    onRefresh = {
-      focusState.clear()
-      viewModel.loadFirstPage(forceRefresh = true)
-    },
-    onMoveLeftToNav = onMoveLeftToNav,
-    onVideoSelected = onVideoSelected,
-  )
+  androidx.compose.foundation.layout.Column {
+    if (followedUps.isNotEmpty()) {
+      FollowedUpRow(
+        ups = followedUps,
+        firstUpRequester = upRowRequester,
+        onMoveLeftToNav = onMoveLeftToNav,
+        onDownToGrid = { firstItemFocusRequester.requestFocus() },
+        onUpSelected = onUpSelected,
+      )
+    }
+    UserFeedContent(
+      state = viewState.state,
+      emptyMessage = stringResource(R.string.dynamic_empty),
+      failedMessage = { message -> stringResource(R.string.dynamic_failed_with_message, message) },
+      cardMode = VideoCardMode.Dynamic,
+      firstItemFocusRequester = firstItemFocusRequester,
+      restoredFocusIndex = focusState.focusedVideoIndex,
+      restoredFocusKey = focusState.focusedVideoKey,
+      restoreFocusRequestKey = restoreFocusRequestKey,
+      onRestoreFocusHandled = onRestoreFocusHandled,
+      onFocusedIndexChange = { index, video ->
+        focusState.focusedVideoIndex = index
+        focusState.focusedVideoKey = video.focusRestoreKey()
+      },
+      onRetry = {
+        focusState.clear()
+        viewModel.retry()
+      },
+      onLoadMore = viewModel::loadNextPage,
+      onRefresh = {
+        focusState.clear()
+        viewModel.loadFirstPage(forceRefresh = true)
+      },
+      onMoveLeftToNav = onMoveLeftToNav,
+      onMoveUpFromFirstRow = {
+        upRowRequester.requestFocus()
+        true
+      },
+      onVideoSelected = onVideoSelected,
+    )
+  }
 }
 
 @Composable
@@ -148,6 +168,7 @@ internal fun HistoryFeedScreen(
       viewModel.loadFirstPage(forceRefresh = true)
     },
     onMoveLeftToNav = onMoveLeftToNav,
+    onMoveUpFromFirstRow = { false },
     onVideoSelected = onVideoSelected,
   )
 }
@@ -168,6 +189,7 @@ private fun UserFeedContent(
   onLoadMore: () -> Unit,
   onRefresh: () -> Unit,
   onMoveLeftToNav: () -> Boolean,
+  onMoveUpFromFirstRow: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
 ) {
   when (state) {
@@ -192,6 +214,7 @@ private fun UserFeedContent(
       onLoadMore = onLoadMore,
       onRefresh = onRefresh,
       onMoveLeftToNav = onMoveLeftToNav,
+      onMoveUpFromFirstRow = onMoveUpFromFirstRow,
       onVideoSelected = onVideoSelected,
     )
   }
@@ -209,6 +232,7 @@ private fun UserFeedGrid(
   onLoadMore: () -> Unit,
   onRefresh: () -> Unit,
   onMoveLeftToNav: () -> Boolean,
+  onMoveUpFromFirstRow: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
 ) {
   AdaptiveVideoGrid(
@@ -222,6 +246,7 @@ private fun UserFeedGrid(
     onLoadMore = onLoadMore,
     onRefresh = onRefresh,
     onMoveLeftToNav = onMoveLeftToNav,
+    onMoveUpFromFirstRow = onMoveUpFromFirstRow,
     onVideoSelected = onVideoSelected,
     keyFactory = { index, video -> video.userFeedKey(index) },
   )

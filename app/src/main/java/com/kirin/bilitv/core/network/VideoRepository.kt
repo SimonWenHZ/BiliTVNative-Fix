@@ -2,6 +2,7 @@ package com.kirin.bilitv.core.network
 
 import com.kirin.bilitv.core.auth.WbiKeyRepository
 import com.kirin.bilitv.core.auth.WbiSigner
+import com.kirin.bilitv.core.model.FollowedUp
 import com.kirin.bilitv.core.model.HomeSection
 import com.kirin.bilitv.core.model.VideoSummary
 import com.kirin.bilitv.core.storage.SessionStore
@@ -128,6 +129,10 @@ class VideoRepository(
     return userFeedRepository.getDynamicFeed(offset)
   }
 
+  suspend fun getFollowedUpers(pageSize: Int = FollowedUpPageSize): List<FollowedUp> {
+    return userFeedRepository.getFollowedUpers(pageSize = pageSize)
+  }
+
   suspend fun getHistoryPage(
     pageSize: Int = HistoryPageSize,
     viewAt: Long = 0L,
@@ -144,6 +149,7 @@ class VideoRepository(
     const val SearchOrderTotalRank = "totalrank"
     const val HistoryPageSize = 30
     const val SpaceOrderPubdate = "pubdate"
+    const val FollowedUpPageSize = 50
     const val FollowAction = 1
     const val UnfollowAction = 2
     const val FollowAttribute = 2

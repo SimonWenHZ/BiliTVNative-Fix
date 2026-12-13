@@ -155,7 +155,7 @@ internal class RecommendViewModel(
           videos = mergedVideos,
           nextPage = pageToLoad + 1,
           loadingMore = false,
-          endReached = nextVideos.size < PageSize ||
+          endReached = nextVideos.isEmpty() ||
             mergedVideos.size == latestState.videos.size,
           loadMoreError = "",
         )
@@ -202,7 +202,7 @@ internal class RecommendViewModel(
             videos = videos,
             nextPage = FirstPage + 1,
             loadingMore = false,
-            endReached = videos.size < PageSize,
+            endReached = false,
             loadMoreError = "",
           )
         }

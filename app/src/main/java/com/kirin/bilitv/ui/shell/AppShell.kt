@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -62,6 +63,7 @@ import com.kirin.bilitv.core.player.PlaybackRepository
 import com.kirin.bilitv.core.player.PlaybackRequest
 import com.kirin.bilitv.core.player.DanmakuSettingsStore
 import com.kirin.bilitv.core.model.VideoSummary
+import com.kirin.bilitv.core.model.FollowedUp
 import com.kirin.bilitv.core.model.isWatchCompleted
 import com.kirin.bilitv.core.model.shouldAdvanceToNextHistoryEpisode
 import com.kirin.bilitv.core.settings.AppPerformancePolicy
@@ -92,6 +94,8 @@ import com.kirin.bilitv.ui.player.PlayerScreen
 import com.kirin.bilitv.ui.search.SearchFocusState
 import com.kirin.bilitv.ui.search.SearchScreen
 import com.kirin.bilitv.ui.search.SearchViewModel
+import com.kirin.bilitv.ui.space.UserSpaceScreen
+import com.kirin.bilitv.ui.space.UserSpaceViewModel
 import com.kirin.bilitv.ui.settings.LocalBiliPerformancePolicy
 import com.kirin.bilitv.ui.settings.SettingsScreen
 import com.kirin.bilitv.ui.theme.BiliColors
@@ -208,6 +212,11 @@ fun BiliTvApp(
       HistoryFeedViewModel.factory(videoRepository)
     },
   )
+  val spaceViewModel: UserSpaceViewModel = viewModel(
+    factory = remember(videoRepository) {
+      UserSpaceViewModel.factory(videoRepository)
+    },
+  )
   val playbackSessionViewModel: PlaybackSessionViewModel = viewModel(
     factory = PlaybackSessionViewModel.Factory,
   )
@@ -217,6 +226,9 @@ fun BiliTvApp(
   val selectedDestination = navigationState.selectedDestination
   val visitedDestinations = navigationState.visitedDestinations
   val accountSelected = navigationState.accountSelected
+  val spaceUp = navigationState.spaceUp
+  val spaceFocusState = remember { UserFeedFocusState() }
+  val spaceFirstItemRequester = remember { FocusRequester() }
   val coroutineScope = rememberCoroutineScope()
   val shellFocusState = remember { AppShellFocusState() }
   val recommendFocusState = remember { RecommendFocusState() }
@@ -604,14 +616,17 @@ fun BiliTvApp(
             showAppExitConfirmToast()
           }
         }
-	        AdaptiveAppScaffold(
+	                BackHandler(enabled = spaceUp != null) {
+	                  navigationViewModel.closeSpace()?.let { moveIntoDestination(it) }
+	                }
+AdaptiveAppScaffold(
 	          selectedDestination = selectedDestination,
 	          accountSelected = accountSelected,
 	          userSession = userSession,
 	          autoConfirmOnFocus = autoConfirmOnFocus && !startupShellFocusPending,
 	          accountFocusRequester = shellFocusState.accountFocusRequester,
 	          navFocusRequesters = shellFocusState.navFocusRequesters,
-	          contentPaddingEnabled = accountSelected || selectedDestination != AppDestination.Search,
+	          contentPaddingEnabled = spaceUp != null || accountSelected || selectedDestination != AppDestination.Search,
 	          onAccountSelected = {
 	            navigationViewModel.selectAccount()
 	          },
@@ -626,15 +641,21 @@ fun BiliTvApp(
 	            )
 	          },
 	          onMoveRight = { destination ->
-	            moveIntoDestination(destination)
+	            if (spaceUp != null) {
+	              runCatching { spaceFirstItemRequester.requestFocus() }.isSuccess
+	            } else {
+	              moveIntoDestination(destination)
+	            }
 	          },
+	          focusLockedDestination = null,
 	        ) {
-	            if (accountSelected) {
-	              AccountScreen(
-	                userSession = userSession,
-	                authRepository = authRepository,
-	              )
-            } else {
+	            Box(modifier = Modifier.fillMaxSize()) {
+	              if (accountSelected) {
+	                AccountScreen(
+	                  userSession = userSession,
+	                  authRepository = authRepository,
+	                )
+	              } else {
               when (selectedDestination) {
                 AppDestination.Recommend -> RecommendScreen(
                   viewModel = recommendViewModel,
@@ -700,6 +721,9 @@ fun BiliTvApp(
                   onMoveLeftToNav = ::requestSidebarFocus,
                   onVideoSelected = { video ->
                     startPlaybackFromCard(video)
+                  },
+                  onUpSelected = { up ->
+                    navigationViewModel.openSpace(up, origin = selectedDestination)
                   },
                 )
                 AppDestination.Settings -> SettingsScreen(
@@ -807,9 +831,30 @@ fun BiliTvApp(
 	                  },
 	                )
 	              }
+	              }
+	              if (spaceUp != null) {
+	                Box(
+	                  modifier = Modifier
+	                    .fillMaxSize()
+	                    .background(BiliColors.Background),
+	                ) {
+	                  UserSpaceScreen(
+	                    viewModel = spaceViewModel,
+	                    up = spaceUp,
+	                    focusState = spaceFocusState,
+	                    firstItemFocusRequester = spaceFirstItemRequester,
+	                    restoreFocusRequestKey = 0,
+	                    onRestoreFocusHandled = {},
+	                    onMoveLeftToNav = {
+	                      requestSidebarFocus()
+	                    },
+	                    onVideoSelected = { video -> startPlaybackFromCard(video) },
+	                  )
+	                }
+	              }
 	            }
 	        }
-	        if (playbackSharedTransitionActive) {
+        if (playbackSharedTransitionActive) {
           Box(
             modifier = Modifier
               .fillMaxSize()

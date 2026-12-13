@@ -15,6 +15,7 @@ object BiliApiEndpoints {
   const val ArchiveRelated = "$ApiBase/x/web-interface/archive/related"
   const val SpaceArcSearch = "$ApiBase/x/space/wbi/arc/search"
   const val Relation = "$ApiBase/x/relation"
+  const val RelationFollowings = "$ApiBase/x/relation/followings"
   const val RelationModify = "$ApiBase/x/relation/modify"
   const val DynamicFeed = "$ApiBase/x/polymer/web-dynamic/v1/feed/all"
   const val HistoryCursor = "$ApiBase/x/web-interface/history/cursor"

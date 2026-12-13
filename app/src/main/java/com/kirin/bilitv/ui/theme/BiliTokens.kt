@@ -273,31 +273,31 @@ object BiliTypography {
 }
 
 object BiliMotion {
-  const val FocusMs = 150
-  const val FocusOutMs = 100
-  const val FocusScrollMs = 300
-  const val FocusScrollDelayMs = 60L
-  const val FocusScrollSettleMs = 120L
+  const val FocusMs = 75
+  const val FocusOutMs = 50
+  const val FocusScrollMs = 150
+  const val FocusScrollDelayMs = 30L
+  const val FocusScrollSettleMs = 60L
   const val FocusScrollMinDeltaPx = 50
-  const val FocusedCoverBlurDelayMs = 90L
-  const val FocusShineMs = 700
+  const val FocusedCoverBlurDelayMs = 45L
+  const val FocusShineMs = 350
   const val FocusShineInitialDelayMs = 2_000L
   const val FocusShineRepeatDelayMs = 5_000L
   const val TitleMarqueeInitialDelayMs = 350
   const val TitleMarqueeRepeatDelayMs = 900
-  const val PanelMs = 180
-  const val OverlayMs = 160
+  const val PanelMs = 90
+  const val OverlayMs = 80
   const val FocusSpringDampingRatio = 0.86f
   const val FocusSpringStiffness = 560f
   const val PlayerControlsAutoHideMs = 4_000L
   const val PlayerProgressUpdateMs = 500L
   const val PlayerSeekPreviewAutoCommitMs = 1_200L
   const val PlayerClockUpdateMs = 30_000L
-  const val TouchPullRefreshSpinnerRotationMs = 720
-  const val PlaybackHeroTransitionMs = 500
-  const val PlaybackTransitionScrimInMs = 30
+  const val TouchPullRefreshSpinnerRotationMs = 360
+  const val PlaybackHeroTransitionMs = 250
+  const val PlaybackTransitionScrimInMs = 15
   const val PlaybackTransitionScrimHoldMs = 5
-  const val PlaybackTransitionScrimOutMs = 30
+  const val PlaybackTransitionScrimOutMs = 15
   val FocusEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
   val FocusScrollEasing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1.0f)
   val PlaybackHeroEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
