@@ -22,7 +22,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import com.kirin.bilitv.R
@@ -49,6 +51,7 @@ internal fun UserSpaceScreen(
   up: FollowedUp,
   focusState: UserFeedFocusState,
   firstItemFocusRequester: FocusRequester,
+  rootFocusRequester: FocusRequester,
   restoreFocusRequestKey: Int,
   onRestoreFocusHandled: (Int) -> Unit,
   onMoveLeftToNav: () -> Boolean,
@@ -60,7 +63,12 @@ internal fun UserSpaceScreen(
     viewModel.load(up.mid)
   }
 
-  Column(modifier = Modifier.fillMaxSize()) {
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .focusRequester(rootFocusRequester)
+      .focusable(),
+  ) {
     SpaceHeader(up = up)
     val state = viewState
     when (state) {

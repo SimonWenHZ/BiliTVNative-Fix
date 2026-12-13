@@ -247,6 +247,20 @@ fun BiliTvApp(
   val spaceUp = navigationState.spaceUp
   val spaceFocusState = remember { UserFeedFocusState() }
   val spaceFirstItemRequester = remember { FocusRequester() }
+  val spaceRootRequester = remember { FocusRequester() }
+
+  LaunchedEffect(spaceUp) {
+    if (spaceUp != null) {
+      // 骨架阶段空间页网格尚未 attach，先把焦点落在空间页根容器占位；
+      // 首次进入节点绑定晚于首帧，需逐帧重试直到请求成功，避免焦点回退到侧边栏。
+      repeat(12) {
+        withFrameNanos { }
+        val requested = runCatching { spaceRootRequester.requestFocus() }.isSuccess
+        if (requested) return@LaunchedEffect
+        delay(16)
+      }
+    }
+  }
   val coroutineScope = rememberCoroutineScope()
   val shellFocusState = remember { AppShellFocusState() }
   val recommendFocusState = remember { RecommendFocusState() }
@@ -704,7 +718,7 @@ AdaptiveAppScaffold(
 	          selectedDestination = selectedDestination,
 	          accountSelected = accountSelected,
 	          userSession = userSession,
-	          autoConfirmOnFocus = autoConfirmOnFocus && !startupShellFocusPending,
+	          autoConfirmOnFocus = autoConfirmOnFocus && !startupShellFocusPending && spaceUp == null,
 	          accountFocusRequester = shellFocusState.accountFocusRequester,
 	          navFocusRequesters = shellFocusState.navFocusRequesters,
 	          contentPaddingEnabled = spaceUp != null || accountSelected || selectedDestination != AppDestination.Search,
@@ -715,11 +729,16 @@ AdaptiveAppScaffold(
 	            selectDestination(destination)
 	          },
 	          shouldAutoConfirmDestination = { destination ->
-	            shouldAutoConfirmDestinationOnFocus(
-	              autoConfirmOnFocus = autoConfirmOnFocus,
-	              destinationVisited = destination in visitedDestinations,
-	              startupFocusPending = startupShellFocusPending,
-	            )
+	            // 空间页打开期间禁止侧边栏聚焦自动确认，避免焦点掉回侧边栏时误跳其他栏目。
+	            if (spaceUp != null) {
+	              false
+	            } else {
+	              shouldAutoConfirmDestinationOnFocus(
+	                autoConfirmOnFocus = autoConfirmOnFocus,
+	                destinationVisited = destination in visitedDestinations,
+	                startupFocusPending = startupShellFocusPending,
+	              )
+	            }
 	          },
 	          onMoveRight = { destination ->
 	            if (spaceUp != null) {
@@ -806,6 +825,7 @@ AdaptiveAppScaffold(
                   onUpSelected = { up ->
                     navigationViewModel.openSpace(up, origin = selectedDestination)
                   },
+                  spaceUpOpen = spaceUp != null,
                 )
                 AppDestination.Settings -> SettingsScreen(
                   settings = settings,
@@ -916,15 +936,19 @@ AdaptiveAppScaffold(
 	              }
 	              if (spaceUp != null) {
 	                Box(
-	                  modifier = Modifier
-	                    .fillMaxSize()
-	                    .background(BiliColors.Background),
+	                  modifier = Modifier.fillMaxSize()
 	                ) {
-	                  UserSpaceScreen(
+	                  HomeAppBackground(
+                    colors = homeColors,
+                    refinedVisualsEnabled = performancePolicy.refinedVisualEffectsEnabled,
+                    cinematicVisualsEnabled = performancePolicy.cinematicVisualEffectsEnabled,
+                  )
+                  UserSpaceScreen(
 	                    viewModel = spaceViewModel,
 	                    up = spaceUp,
 	                    focusState = spaceFocusState,
 	                    firstItemFocusRequester = spaceFirstItemRequester,
+                    rootFocusRequester = spaceRootRequester,
 	                    restoreFocusRequestKey = 0,
 	                    onRestoreFocusHandled = {},
 	                    onMoveLeftToNav = {

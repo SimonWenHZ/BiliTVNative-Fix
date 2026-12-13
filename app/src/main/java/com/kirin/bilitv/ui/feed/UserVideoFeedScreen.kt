@@ -43,6 +43,7 @@ internal fun DynamicFeedScreen(
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
   onUpSelected: (FollowedUp) -> Unit,
+  spaceUpOpen: Boolean = false,
 ) {
   if (!isLoggedIn) {
     FeedStatusScreen(message = stringResource(R.string.dynamic_signed_out))
@@ -68,7 +69,7 @@ internal fun DynamicFeedScreen(
   }
 
   androidx.compose.foundation.layout.Column {
-    if (followedUps.isNotEmpty()) {
+    if (followedUps.isNotEmpty() && !spaceUpOpen) {
       FollowedUpRow(
         ups = followedUps,
         firstUpRequester = upRowRequester,
