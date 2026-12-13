@@ -1,6 +1,5 @@
 package com.kirin.bilitv.core.player
 
-import android.os.Build
 import android.util.Log
 import com.kirin.bilitv.core.auth.WbiKeyRepository
 import com.kirin.bilitv.core.auth.WbiSigner
@@ -352,16 +351,13 @@ class PlaybackRepository(
       videoTracks
     }
     // media3 的 DASH 选择器不会遵循我们清单里 Representation 的排序，会自行挑一个它认为
-    // 可解的编码（实测仍落到 MTK 弱解的 AV1 4K 流）。这里在构建清单前就把编码收敛到我们
-    // 选定的单一编码：MTK 电视优先 H.264，其余设备优先 H.265；显式偏好则锁定该编码。
-    val mtkTv = isSuspectMtkTv()
+    // 可解的编码。这里在构建清单前就把编码收敛到我们选定的单一编码：自动模式优先 H.265，
+    // 其次 H.264，不主动选用 AV1；显式偏好则锁定该编码。
     val targetOrder = when (codecPreference) {
       PlaybackCodecPreference.H264 -> listOf(ConcreteCodec.H264)
       PlaybackCodecPreference.H265 -> listOf(ConcreteCodec.H265)
       PlaybackCodecPreference.Av1 -> listOf(ConcreteCodec.Av1)
-      PlaybackCodecPreference.Auto ->
-        if (mtkTv) listOf(ConcreteCodec.H264, ConcreteCodec.H265, ConcreteCodec.Av1)
-        else listOf(ConcreteCodec.H265, ConcreteCodec.H264, ConcreteCodec.Av1)
+      PlaybackCodecPreference.Auto -> listOf(ConcreteCodec.H265, ConcreteCodec.H264)
     }
     val codecGroups = acceptedVideoTracks.groupBy { it.concreteCodec() }
     val targetCodec = targetOrder.firstNotNullOfOrNull { codec ->
@@ -369,9 +365,13 @@ class PlaybackRepository(
     }
     val codecTracks = targetCodec?.let { codecGroups[it].orEmpty() }.orEmpty()
     val baseTracks = codecTracks.ifEmpty { acceptedVideoTracks }
-    val selectedQualityTracks = baseTracks.filter { track -> track.id == selectedQuality.id }
-      .ifEmpty { baseTracks }
-      .sortedWith(videoTrackComparator(codecPreference, mtkTv))
+    // 首选档位排最前，其余档位作为后备降序保留：不裁剪掉其它档位，否则解码降级时
+    // 拿不到下一档可选轨道，只能在同一条不可解流上重复重试。
+    val preferredTracks = baseTracks.filter { it.id == selectedQuality.id }
+    val restTracks = baseTracks
+      .filter { it.id != selectedQuality.id }
+      .sortedWith(videoTrackComparator(codecPreference))
+    val selectedQualityTracks = preferredTracks + restTracks
     Log.i(
       PlaybackLogTag,
       "playurl qn requested=$requestedQualityId returned=${selectedQuality.id} target=$targetCodec tracks=" +
@@ -506,10 +506,9 @@ class PlaybackRepository(
 
   private fun videoTrackComparator(
     codecPreference: PlaybackCodecPreference,
-    mtkTv: Boolean,
   ): Comparator<PlaybackTrack> {
     return compareByDescending<PlaybackTrack> { track ->
-      track.codecPriority(codecPreference, mtkTv)
+      track.codecPriority(codecPreference)
     }.thenByDescending { track ->
       track.height
     }.thenByDescending { track ->
@@ -519,37 +518,18 @@ class PlaybackRepository(
 
   private fun PlaybackTrack.codecPriority(
     codecPreference: PlaybackCodecPreference,
-    mtkTv: Boolean,
   ): Int {
     return when (codecPreference) {
       PlaybackCodecPreference.H264 -> if (isH264) 1 else 0
       PlaybackCodecPreference.H265 -> if (isH265) 1 else 0
       PlaybackCodecPreference.Av1 -> if (isAv1) 1 else 0
-      // 保守的电视端自动排序：AV1 硬解垫底。MTK 电视 SoC 硬解 HEVC 存在花屏/掉帧类设备缺陷，
-      // 优先 H.264；其余设备优先 HEVC。与 MyTVB VideoCodecSupport 口径对齐。
+      // 自动排序：优先 H.265，其次 H.264；AV1 不主动选用。
       PlaybackCodecPreference.Auto -> when {
-        isAv1 -> 1
-        isH265 -> if (mtkTv) 2 else 3
-        isH264 -> if (mtkTv) 3 else 2
+        isH265 -> 2
+        isH264 -> 1
         else -> 0
       }
     }
-  }
-
-  /**
-   * 疑似 MTK 电视芯片：ro.hardware / ro.board.platform / SOC 字段含 mediatek 或 mt#### 芯片命名。
-   */
-  private fun isSuspectMtkTv(): Boolean {
-    val markers = buildString {
-      append(Build.HARDWARE).append('|')
-      append(Build.BOARD).append('|')
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        append(Build.SOC_MODEL).append('|')
-        append(Build.SOC_MANUFACTURER)
-      }
-    }.lowercase()
-    if (markers.contains("mediatek")) return true
-    return Regex("(^|[| _\\-/])mt\\d{4}").containsMatchIn(markers)
   }
 
   private fun PlaybackTrack.codecLabel(): String {

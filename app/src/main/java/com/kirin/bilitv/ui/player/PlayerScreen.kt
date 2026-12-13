@@ -242,6 +242,7 @@ fun PlayerScreen(
       .setLoadControl(createTvPlaybackLoadControl())
       .build()
   }
+  val diagLastLogAt = remember { mutableLongStateOf(0L) }
   var playerView by remember { mutableStateOf<PlayerView?>(null) }
   val playbackWakeLock = remember(context) {
     context.applicationContext.createPlayerWakeLock()
@@ -1086,14 +1087,24 @@ fun PlayerScreen(
           "playback error type=${exoError?.type} code=${error.errorCode} " +
             "(${error.errorCodeName}) cause=${error.cause?.javaClass?.simpleName}",
         )
+        val errInfo = (playerLoadStateHolder.viewState.screenState as? PlayerScreenState.Ready)?.info
+        val errTrack = errInfo?.videoTracks?.firstOrNull()
+        Log.i(
+          PlayerDiagLogTag,
+          "error code=${error.errorCodeName} cause=${error.cause?.javaClass?.simpleName} " +
+            "videoHost=${diagHost(errTrack?.baseUrl.orEmpty())} codec=${errTrack?.codecs ?: "-"}",
+        )
         if (!isCodecFallbackEligible(exoError)) {
           playerLoadStateHolder.fail(error.message.orEmpty())
           return
         }
         val fallbackPosition = playbackPositionState.longValue
-        // 先做一次编码回退：H265 -> H264
+        // 编码回退：H.265 解不了退 H.264
         if (playerLoadStateHolder.requestCodecFallback(fallbackPosition, playbackCodecPreference)) {
-          Log.i(PlayerPlaybackLogTag, "playback error -> 自动回退 H264")
+          Log.i(
+            PlayerPlaybackLogTag,
+            "playback error -> 自动回退编码 ${playerLoadStateHolder.currentForcedCodec?.key}",
+          )
           return
         }
         // 编码已兜底过仍失败，逐级降清晰度：4K -> 1080p -> 720p
@@ -1119,6 +1130,10 @@ fun PlayerScreen(
       }
 
       override fun onPlaybackStateChanged(playbackState: Int) {
+        Log.i(
+          PlayerDiagLogTag,
+          "state=${diagStateName(playbackState)} pos=${player.currentPosition} buffered=${player.bufferedPercentage}% playing=${player.isPlaying}",
+        )
         if (playbackState == Player.STATE_ENDED && latestPlayerState.value is PlayerScreenState.Ready && player.mediaItemCount > 0) {
           latestReportPlaybackCompleted.value()
         }
@@ -1191,6 +1206,8 @@ fun PlayerScreen(
     try {
       val info = readyState.info
       currentCodecText = info.videoTracks.firstOrNull()?.codecLabel().orEmpty()
+      Log.i(PlayerDiagLogTag, "tracks video=[${info.videoTracks.joinToString(" | ") { it.diagSummary() }}]")
+      Log.i(PlayerDiagLogTag, "tracks audio=[${info.audioTracks.joinToString(" | ") { it.diagSummary() }}]")
       val mediaSource = DashMediaSource.Factory(
         DefaultDataSource.Factory(
           context,
@@ -1234,6 +1251,17 @@ fun PlayerScreen(
       playbackBufferedPercentageState.longValue = player.bufferedPercentage.toLong()
       currentCodecText = player.videoFormat?.codecs?.codecLabelFromCodecs()
         ?: (playerState as? PlayerScreenState.Ready)?.info?.videoTracks?.firstOrNull()?.codecLabel().orEmpty()
+      val nowDiag = SystemClock.elapsedRealtime()
+      if (nowDiag - diagLastLogAt.longValue >= DiagPollIntervalMs) {
+        diagLastLogAt.longValue = nowDiag
+        val diagFormat = player.videoFormat
+        Log.i(
+          PlayerDiagLogTag,
+          "poll pos=$currentPositionMs dur=${player.duration} buffered=${player.bufferedPercentage}% " +
+            "codec=${diagFormat?.codecs ?: "-"} res=${diagFormat?.width}x${diagFormat?.height} fps=${diagFormat?.frameRate} bw=${diagFormat?.bitrate ?: 0} " +
+            "state=${diagStateName(player.playbackState)}",
+        )
+      }
       if (showClockState.value) {
         val nextClockMinuteKey = currentClockMinuteKey()
         if (clockMinuteKey != nextClockMinuteKey) {
@@ -2378,6 +2406,8 @@ private const val AirJumpRewindResetThresholdMs = 2_000L
 private const val AirJumpRewindResetLeadMs = 1_000L
 private const val PlayerDanmakuLogTag = "BiliTVNative:Danmaku"
 private const val PlayerPlaybackLogTag = "BiliTVNative:Playback"
+private const val PlayerDiagLogTag = "BiliTVNative:Diag"
+private const val DiagPollIntervalMs = 2_000L
 
 /** 源/网络/渲染解码类错误才允许编码回退；意外、远端命令等换编码也救不了。 */
 private fun isCodecFallbackEligible(error: ExoPlaybackException?): Boolean = when (error?.type) {
@@ -2385,6 +2415,28 @@ private fun isCodecFallbackEligible(error: ExoPlaybackException?): Boolean = whe
   ExoPlaybackException.TYPE_RENDERER -> true
   else -> false
 }
+
+private fun diagStateName(state: Int): String = when (state) {
+  Player.STATE_IDLE -> "IDLE"
+  Player.STATE_BUFFERING -> "BUFFERING"
+  Player.STATE_READY -> "READY"
+  Player.STATE_ENDED -> "ENDED"
+  else -> "UNKNOWN($state)"
+}
+
+private fun diagHost(url: String): String {
+  if (url.isBlank()) return "-"
+  val start = when {
+    url.startsWith("http://", true) -> 7
+    url.startsWith("https://", true) -> 8
+    else -> 0
+  }
+  return url.substring(start).substringBefore('/').ifBlank { "-" }
+}
+
+private fun PlaybackTrack.diagSummary(): String =
+  "codec=$codecs ${width}x${height} bw=$bandwidth host=${diagHost(baseUrl)} " +
+    "segIdx=$segmentBase.indexRange segInit=$segmentBase.initializationRange"
 private val DanmakuOpacityOptions = listOf(0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f)
 private val DanmakuFontSizeOptions = listOf(16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36)
 private val DanmakuAreaOptions = listOf(0.25f, 0.5f, 0.75f, 1.0f)

@@ -50,35 +50,46 @@ internal class PlayerLoadStateHolder(
 
   /** 编码失败自动回退：被强制使用的编码；null 表示沿用用户偏好。 */
   private var forcedCodec: PlaybackCodecPreference? = null
-  private var codecFallbackAttempted = false
+  /** 当前被强制使用的编码（只读），供日志打点。 */
+  val currentForcedCodec: PlaybackCodecPreference? get() = forcedCodec
+  /** 已沿编码回退链降级到第几级；-1 表示尚未回退。 */
+  private var codecFallbackStep = -1
   private var fallbackStartPositionMs = 0L
+
+  /** 编码失败回退链：首选 H.265，解不了再退 H.264。 */
+  private val codecFallbackChain = listOf(PlaybackCodecPreference.H264)
 
   /** 解码失败逐级降清晰度：最近一次可用清晰度列表，以及已降级的档位数。 */
   private var lastQualities: List<PlaybackQuality> = emptyList()
   private var qualityDowngradeStep = 0
 
+  /** 最近一次成功加载的有序视频轨道（编码优先、分辨率/码率降序），供按实际档位降级。 */
+  private var availableTracks: List<PlaybackTrack> = emptyList()
+
   /** 新视频/主动切换清晰度时，允许重新做一次编码回退与清晰度降级。 */
   private fun resetCodecFallback() {
     forcedCodec = null
-    codecFallbackAttempted = false
+    codecFallbackStep = -1
     fallbackStartPositionMs = 0L
     lastQualities = emptyList()
     qualityDowngradeStep = 0
+    availableTracks = emptyList()
   }
 
   /**
-   * 源/解码错误时把编码强制切到 [PlaybackCodecPreference.H264]。
-   * 同一视频只回退一次；返回 true 表示已安排回退并重试。
+   * 源/解码错误时沿编码链回退：H.265 解不了退 H.264。
+   * 自动模式才回退；返回 true 表示已安排回退并重试。
    */
   fun requestCodecFallback(
     currentPositionMs: Long,
     requestedPreference: PlaybackCodecPreference,
   ): Boolean {
-    if (codecFallbackAttempted) return false
-    if (requestedPreference == PlaybackCodecPreference.H264) return false
-    if (forcedCodec == PlaybackCodecPreference.H264) return false
-    forcedCodec = PlaybackCodecPreference.H264
-    codecFallbackAttempted = true
+    // 显式锁定的编码不自动切换。
+    if (requestedPreference != PlaybackCodecPreference.Auto) return false
+    val nextStep = codecFallbackStep + 1
+    if (nextStep >= codecFallbackChain.size) return false
+    forcedCodec = codecFallbackChain[nextStep]
+    codecFallbackStep = nextStep
     fallbackStartPositionMs = currentPositionMs.coerceAtLeast(0L)
     viewState = viewState.copy(
       screenState = PlayerScreenState.Loading,
@@ -88,25 +99,34 @@ internal class PlayerLoadStateHolder(
   }
 
   /**
-   * 解码失败后把清晰度降一档（高→低）。返回降级后的清晰度；已是最低档时返回 null。
+   * 解码失败后按实际轨道列表降一档（高→低）。返回降级后的清晰度；已是最低档时返回 null。
+   * 依据有序视频轨道的实际分辨率/码率选下一档，而不是 qn 档位顺序，避免在同一不可解档位空转重试。
    * 保留当前播放位置，编码回退状态不重置。
    */
   fun requestQualityDowngrade(currentPositionMs: Long): PlaybackQuality? {
-    val current = viewState.selectedQuality ?: lastQualities.firstOrNull() ?: return null
-    val index = lastQualities.indexOfFirst { it.id == current.id }
-    val next = lastQualities.getOrNull(index + 1) ?: return null
+    if (availableTracks.isEmpty()) return null
+    val currentId = viewState.selectedQuality?.id ?: availableTracks.firstOrNull()?.id ?: return null
+    val currentIndex = availableTracks.indexOfFirst { it.id == currentId }
+    val currentTrack = availableTracks.getOrNull(currentIndex)
+    val candidates = if (currentIndex >= 0) availableTracks.drop(currentIndex + 1) else availableTracks
+    val next = candidates.firstOrNull { track ->
+      currentTrack == null || track.width < currentTrack.width || track.height < currentTrack.height
+    } ?: candidates.firstOrNull() ?: return null
     qualityDowngradeStep++
     fallbackStartPositionMs = currentPositionMs.coerceAtLeast(0L)
+    val description = lastQualities.firstOrNull { it.id == next.id }?.description
+      ?: "${next.width}x${next.height}"
+    val nextQuality = PlaybackQuality(id = next.id, description = description)
     viewState = viewState.copy(
       activeRequest = viewState.activeRequest.copy(
         preferredQualityId = next.id,
         startPositionMs = fallbackStartPositionMs,
       ),
-      selectedQuality = next,
+      selectedQuality = nextQuality,
       screenState = PlayerScreenState.Loading,
       retryToken = viewState.retryToken + 1,
     )
-    return next
+    return nextQuality
   }
 
   suspend fun load(
@@ -176,6 +196,7 @@ internal class PlayerLoadStateHolder(
         startPositionMs = requestedStartPositionMs,
       )
       lastQualities = info.qualities
+      availableTracks = info.videoTracks
       if (viewState.activeRequest == loadRequest) {
         viewState = viewState.copy(
           screenState = readyState,
