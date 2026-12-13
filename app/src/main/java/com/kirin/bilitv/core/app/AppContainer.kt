@@ -18,6 +18,8 @@ import com.kirin.bilitv.core.settings.AppSettingsStore
 import com.kirin.bilitv.core.storage.SearchHistoryStore
 import com.kirin.bilitv.core.storage.SessionStore
 import com.kirin.bilitv.core.storage.WbiKeyStore
+import com.kirin.bilitv.core.update.UpdateChecker
+import com.kirin.bilitv.core.update.UpdateDownloader
 import kotlinx.serialization.json.Json
 
 class AppContainer(context: Context) {
@@ -55,6 +57,7 @@ class AppContainer(context: Context) {
     wbiKeyRepository = wbiKeyRepository,
     wbiSigner = wbiSigner,
     sessionStore = sessionStore,
+    deviceBuvid = deviceBuvidRepository,
   )
   val playbackRepository: PlaybackRepository = PlaybackRepository(
     apiClient = apiClient,
@@ -64,6 +67,7 @@ class AppContainer(context: Context) {
     deviceBuvid = deviceBuvidRepository,
     codecCapabilityProbe = codecCapabilityProbe,
     progressStore = PlaybackProgressStore(appContext),
+    appSettingsStore = appSettingsStore,
   )
   val danmakuSettingsStore: DanmakuSettingsStore = DanmakuSettingsStore(appContext)
   val tvLoginSigner: TvLoginSigner = TvLoginSigner()
@@ -72,4 +76,6 @@ class AppContainer(context: Context) {
     tvLoginSigner = tvLoginSigner,
     sessionStore = sessionStore,
   )
+  val updateChecker: UpdateChecker = UpdateChecker()
+  val updateDownloader: UpdateDownloader = UpdateDownloader()
 }

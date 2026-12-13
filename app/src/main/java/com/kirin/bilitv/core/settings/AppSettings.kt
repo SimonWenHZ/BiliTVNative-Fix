@@ -1,6 +1,6 @@
 package com.kirin.bilitv.core.settings
 
-import com.kirin.bilitv.core.i18n.ChineseTextVariant
+import com.kirin.bilitv.core.i18n.AppLanguage
 import com.kirin.bilitv.core.model.HomeSection
 import com.kirin.bilitv.core.player.PlaybackCodecPreference
 import com.kirin.bilitv.core.player.PlaybackQualityPreference
@@ -33,11 +33,12 @@ enum class HomeThemeVariant(val key: String) {
 data class AppSettings(
   val visualPerformanceMode: AppVisualPerformanceMode = AppVisualPerformanceMode.Balanced,
   val homeThemeVariant: HomeThemeVariant = HomeThemeVariant.Pink,
-  val chineseTextVariant: ChineseTextVariant = ChineseTextVariant.Simplified,
+  val appLanguage: AppLanguage = AppLanguage.System,
   val playbackQualityPreference: PlaybackQualityPreference = PlaybackQualityPreference.Highest,
   val playbackCodecPreference: PlaybackCodecPreference = PlaybackCodecPreference.H265,
   val seekPreviewSpritesEnabled: Boolean = true,
   val airJumpAssistantEnabled: Boolean = true,
+  val airJumpServerUrl: String = "",
   val confirmPlaybackExit: Boolean = true,
   val autoPlayNextEpisode: Boolean = false,
   val autoPlayRelatedVideo: Boolean = false,

@@ -891,6 +891,7 @@ fun PlayerScreen(
         coroutineScope.launch {
           saveAndReportProgressNow()
           val nextRequest = displayRequest.copy(
+            bvid = episode.bvid.ifBlank { displayRequest.bvid },
             cid = episode.cid,
             startPositionMs = 0L,
             preferredQualityId = selectedQuality?.id,
@@ -1290,7 +1291,7 @@ fun PlayerScreen(
       return@LaunchedEffect
     }
     airJumpSegments = runCatching {
-      playbackRepository.getAirJumpSegments(displayRequest.bvid)
+      playbackRepository.getAirJumpSegments(displayRequest.bvid, displayRequest.cid)
     }.getOrDefault(emptyList())
   }
 
@@ -1903,6 +1904,8 @@ private fun VideoSummary.toPlaybackRequest(): PlaybackRequest {
     pubdate = pubdate,
     historyPage = historyPage,
     advanceToNextHistoryEpisode = advanceToNextEpisode,
+    seasonId = seasonId,
+    epId = epId,
   )
 }
 

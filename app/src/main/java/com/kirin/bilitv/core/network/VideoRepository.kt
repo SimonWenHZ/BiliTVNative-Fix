@@ -13,6 +13,7 @@ class VideoRepository(
   private val wbiKeyRepository: WbiKeyRepository,
   private val wbiSigner: WbiSigner,
   private val sessionStore: SessionStore,
+  private val deviceBuvid: DeviceBuvidRepository,
 ) {
   private val spaceVideoRepository = SpaceVideoRepository(
     apiClient = apiClient,
@@ -31,6 +32,7 @@ class VideoRepository(
     wbiKeyRepository = wbiKeyRepository,
     wbiSigner = wbiSigner,
     sessionStore = sessionStore,
+    deviceBuvid = deviceBuvid,
   )
   private val userFeedRepository = UserFeedRepository(
     apiClient = apiClient,

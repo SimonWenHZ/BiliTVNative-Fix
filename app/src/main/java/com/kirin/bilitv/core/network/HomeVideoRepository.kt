@@ -13,6 +13,7 @@ internal class HomeVideoRepository(
   private val wbiKeyRepository: WbiKeyRepository,
   private val wbiSigner: WbiSigner,
   private val sessionStore: SessionStore,
+  private val deviceBuvid: DeviceBuvidRepository,
 ) {
   suspend fun getHomeSectionVideos(
     section: HomeSection,
@@ -22,9 +23,10 @@ internal class HomeVideoRepository(
     return when (section) {
       HomeSection.Recommend -> getRecommendVideos(idx)
       HomeSection.Popular -> getPopularVideos(page)
+      HomeSection.Anime -> getAnimeVideos()
       else -> getRegionVideos(
-        tid = section.regionTid ?: return emptyList(),
-        page = page,
+        regionCode = section.regionCode ?: return emptyList(),
+        displayId = page,
       )
     }
   }
@@ -90,14 +92,52 @@ internal class HomeVideoRepository(
       .map(VideoSummaryMappers::fromArchive)
   }
 
-  private suspend fun getRegionVideos(tid: Int, page: Int): List<VideoSummary> {
+  private suspend fun getAnimeVideos(): List<VideoSummary> {
+    val sessData = sessionStore.sessData.first()
     val root = apiClient.getJson(
-      url = BiliApiEndpoints.RegionLatest,
+      url = BiliApiEndpoints.PgcAnimePage,
+      params = mapOf("name" to "anime"),
+      sessData = sessData,
+    ).rootObject()
+    root.requireBiliCodeOk("pgc anime")
+
+    val modules = root.obj("data")?.get("modules") as? JsonArray ?: return emptyList()
+    val seenSeasons = mutableSetOf<Long>()
+    val result = mutableListOf<VideoSummary>()
+
+    modules.forEach { moduleElement ->
+      val module = moduleElement.asObjectOrNull() ?: return@forEach
+      val items = module["items"] as? JsonArray ?: return@forEach
+      items.forEach { itemElement ->
+        val item = itemElement.asObjectOrNull() ?: return@forEach
+        val innerItems = item["sub_items"] as? JsonArray
+        val candidates = innerItems ?: listOf(itemElement)
+        candidates.forEach { candidateElement ->
+          val candidate = candidateElement.asObjectOrNull() ?: return@forEach
+          val summary = VideoSummaryMappers.fromPgcAnime(candidate)
+          if (summary.seasonId <= 0L) return@forEach
+          if (seenSeasons.add(summary.seasonId)) result.add(summary)
+        }
+      }
+    }
+    return result
+  }
+
+  private suspend fun getRegionVideos(regionCode: Int, displayId: Int): List<VideoSummary> {
+    // 官方分区推荐流：按 B 站权重算法排序，display_id 游标分页（与 web 分区页一致）。
+    // 分区流风控较严，先确保设备指纹（buvid3/buvid4）就绪并随请求带上。
+    val (buvid3, buvid4) = deviceBuvid.ensureBuvid()
+    val root = apiClient.getJson(
+      url = BiliApiEndpoints.RegionFeedRcmd,
       params = mapOf(
-        "rid" to tid.toString(),
-        "pn" to page.toString(),
-        "ps" to "20",
+        "from_region" to regionCode.toString(),
+        "display_id" to displayId.toString(),
+        "request_cnt" to "15",
+        "device" to "web",
+        "plat" to "30",
       ),
+      buvid3 = buvid3,
+      buvid4 = buvid4,
     ).rootObject()
     root.requireBiliCodeOk("region")
 
@@ -105,6 +145,6 @@ internal class HomeVideoRepository(
     return archives
       .mapNotNull { it.asObjectOrNull() }
       .filter { it.string("bvid").isNotBlank() }
-      .map(VideoSummaryMappers::fromArchive)
+      .map(VideoSummaryMappers::fromRegionArchive)
   }
 }

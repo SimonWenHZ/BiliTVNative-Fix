@@ -273,8 +273,15 @@ private fun List<VideoSummary>.appendUniqueByBvid(nextVideos: List<VideoSummary>
   if (nextVideos.isEmpty()) {
     return this
   }
-  val knownBvids = mapTo(mutableSetOf()) { video -> video.bvid }
-  return this + nextVideos.filter { video -> knownBvids.add(video.bvid) }
+  val knownKeys = mapTo(mutableSetOf()) { video -> video.dedupeKey() }
+  return this + nextVideos.filter { video -> knownKeys.add(video.dedupeKey()) }
+}
+
+private fun VideoSummary.dedupeKey(): String = when {
+  bvid.isNotBlank() -> "bv:$bvid"
+  seasonId > 0L -> "ss:$seasonId"
+  epId > 0L -> "ep:$epId"
+  else -> "raw:$title"
 }
 
 private const val FirstPage = 1

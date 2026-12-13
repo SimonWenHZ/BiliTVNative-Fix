@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
           appCacheManager = appContainer.appCacheManager,
           searchHistoryStore = appContainer.searchHistoryStore,
           sessionStore = appContainer.sessionStore,
+          updateChecker = appContainer.updateChecker,
+          updateDownloader = appContainer.updateDownloader,
         )
       }
     }

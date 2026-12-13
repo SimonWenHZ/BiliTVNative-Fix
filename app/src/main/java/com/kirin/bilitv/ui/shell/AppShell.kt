@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.os.Build
 import android.os.SystemClock
 import android.widget.Toast
+import java.io.File
 import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -55,7 +56,9 @@ import com.kirin.bilitv.R
 import com.kirin.bilitv.core.auth.AuthRepository
 import com.kirin.bilitv.core.cache.AppCacheManager
 import com.kirin.bilitv.core.image.buildVideoThumbnailRequest
+import com.kirin.bilitv.core.i18n.AppLanguage
 import com.kirin.bilitv.core.i18n.ChineseTextConverters
+import com.kirin.bilitv.core.i18n.ChineseTextVariant
 import com.kirin.bilitv.core.network.VideoRepository
 import com.kirin.bilitv.core.player.CodecCapabilityProbe
 import com.kirin.bilitv.core.player.PlaybackQualityPreference
@@ -73,6 +76,9 @@ import com.kirin.bilitv.core.settings.supportsLiquidGlassCards
 import com.kirin.bilitv.core.storage.SearchHistoryStore
 import com.kirin.bilitv.core.storage.SessionStore
 import com.kirin.bilitv.core.storage.UserSession
+import com.kirin.bilitv.core.update.ReleaseInfo
+import com.kirin.bilitv.core.update.UpdateChecker
+import com.kirin.bilitv.core.update.UpdateDownloader
 import com.kirin.bilitv.ui.feed.DynamicFeedScreen
 import com.kirin.bilitv.ui.feed.DynamicFeedViewModel
 import com.kirin.bilitv.ui.feed.HistoryFeedScreen
@@ -98,6 +104,8 @@ import com.kirin.bilitv.ui.space.UserSpaceScreen
 import com.kirin.bilitv.ui.space.UserSpaceViewModel
 import com.kirin.bilitv.ui.settings.LocalBiliPerformancePolicy
 import com.kirin.bilitv.ui.settings.SettingsScreen
+import com.kirin.bilitv.ui.settings.UpdateDialogOverlay
+import com.kirin.bilitv.ui.settings.UpdateDialogState
 import com.kirin.bilitv.ui.theme.BiliColors
 import com.kirin.bilitv.ui.theme.BiliFocus
 import com.kirin.bilitv.ui.theme.BiliMotion
@@ -157,14 +165,24 @@ fun BiliTvApp(
   appCacheManager: AppCacheManager,
   searchHistoryStore: SearchHistoryStore,
   sessionStore: SessionStore,
+  updateChecker: UpdateChecker,
+  updateDownloader: UpdateDownloader,
 ) {
   val settings by appSettingsStore.settings.collectAsState(initial = AppSettings())
   val context = LocalContext.current
-  val localizedContext = remember(context, settings.chineseTextVariant) {
-    context.localizedContext(settings.chineseTextVariant)
+  val systemLocale = remember { context.resources.configuration.locales[0] }
+  val appLanguage = settings.appLanguage
+  val effectiveLocale = remember(appLanguage, systemLocale) { appLanguage.resolveLocale(systemLocale) }
+  val localizedContext = remember(context, effectiveLocale) {
+    context.localizedContext(effectiveLocale)
   }
-  val textConverter = remember(settings.chineseTextVariant) {
-    ChineseTextConverters.forVariant(settings.chineseTextVariant)
+  val textConverter = remember(appLanguage, systemLocale) {
+    val variant = when (appLanguage) {
+      AppLanguage.System ->
+        if (systemLocale.language == Locale.CHINESE.language) ChineseTextVariant.Simplified else null
+      else -> appLanguage.chineseVariant
+    }
+    variant?.let { ChineseTextConverters.forVariant(it) } ?: ChineseTextConverters.Simplified
   }
   val userSession by sessionStore.session.collectAsState(initial = UserSession())
   val interactionProfile = rememberInteractionProfile()
@@ -246,9 +264,27 @@ fun BiliTvApp(
   var appExitConfirmToast by remember { mutableStateOf<Toast?>(null) }
   var cacheSizeBytes by remember { mutableStateOf<Long?>(null) }
 
+  val packageInfo = remember(context) {
+    runCatching {
+      context.packageManager.getPackageInfo(context.packageName, 0)
+    }.getOrNull()
+  }
+  val currentVersionName = packageInfo?.versionName.orEmpty()
+  val currentVersionCode = packageInfo?.versionCode ?: 0
+  var updateDialogState by remember { mutableStateOf<UpdateDialogState>(UpdateDialogState.Hidden) }
+  var downloadedApkFile by remember { mutableStateOf<File?>(null) }
+
   LaunchedEffect(performancePolicy.imageMemoryCacheEnabled) {
     if (!performancePolicy.imageMemoryCacheEnabled) {
       context.imageLoader.memoryCache?.clear()
+    }
+  }
+
+  LaunchedEffect(Unit) {
+    delay(3000)
+    val result = updateChecker.check(currentVersionCode, currentVersionName)
+    if (result is UpdateChecker.Result.Available) {
+      updateDialogState = UpdateDialogState.Available(result.release)
     }
   }
 
@@ -273,6 +309,49 @@ fun BiliTvApp(
   fun refreshCacheSize() {
     coroutineScope.launch {
       cacheSizeBytes = appCacheManager.cacheSizeBytes()
+    }
+  }
+
+  fun runManualUpdateCheck() {
+    coroutineScope.launch {
+      updateDialogState = UpdateDialogState.Checking
+      val result = updateChecker.check(currentVersionCode, currentVersionName)
+      updateDialogState = when (result) {
+        is UpdateChecker.Result.Available -> UpdateDialogState.Available(result.release)
+        UpdateChecker.Result.UpToDate -> UpdateDialogState.UpToDate
+        UpdateChecker.Result.Unavailable -> UpdateDialogState.Hidden
+      }
+    }
+  }
+
+  fun startUpdateDownload(release: ReleaseInfo) {
+    val apkUrl = release.apkUrl
+    if (apkUrl.isNullOrBlank()) {
+      updateDialogState = UpdateDialogState.Hidden
+      return
+    }
+    coroutineScope.launch {
+      updateDialogState = UpdateDialogState.Downloading(0)
+      runCatching {
+        val file = updateDownloader.download(context, apkUrl) { progress ->
+          updateDialogState = UpdateDialogState.Downloading(progress)
+        }
+        downloadedApkFile = file
+        updateDialogState = UpdateDialogState.Downloaded
+      }.getOrElse {
+        downloadedApkFile = null
+        updateDialogState = UpdateDialogState.DownloadFailed
+      }
+    }
+  }
+
+  fun startInstallDownloadedApk() {
+    val file = downloadedApkFile ?: return
+    runCatching {
+      updateDownloader.install(context, file)
+    }.getOrElse {
+      updateDialogState = UpdateDialogState.Hidden
+      downloadedApkFile = null
     }
   }
 
@@ -341,6 +420,8 @@ fun BiliTvApp(
       forceStartPosition = forceStartPosition,
       historyPage = historyPage,
       advanceToNextHistoryEpisode = advanceToNextEpisode,
+      seasonId = seasonId,
+      epId = epId,
     )
   }
 
@@ -732,6 +813,7 @@ AdaptiveAppScaffold(
                   codecCapability = codecCapability,
                   firstItemFocusRequester = shellFocusState.settingsFocusRequester,
                   onMoveLeftToNav = ::requestSidebarFocus,
+                  onCheckUpdates = { runManualUpdateCheck() },
                   onVisualPerformanceModeChange = { mode ->
                     coroutineScope.launch {
                       appSettingsStore.setVisualPerformanceMode(mode)
@@ -748,9 +830,9 @@ AdaptiveAppScaffold(
                       appSettingsStore.setHomeThemeVariant(variant)
                     }
                   },
-                  onChineseTextVariantChange = { variant ->
+                  onAppLanguageChange = { language ->
                     coroutineScope.launch {
-                      appSettingsStore.setChineseTextVariant(variant)
+                      appSettingsStore.setAppLanguage(language)
                     }
                   },
                   onClearCache = {
@@ -910,6 +992,23 @@ AdaptiveAppScaffold(
         }
       }
       }
+    }
+    if (updateDialogState !is UpdateDialogState.Hidden) {
+      UpdateDialogOverlay(
+        state = updateDialogState,
+        currentVersionName = currentVersionName,
+        onDismiss = {
+          updateDialogState = UpdateDialogState.Hidden
+          downloadedApkFile = null
+        },
+        onConfirmUpdate = {
+          when (val state = updateDialogState) {
+            is UpdateDialogState.Available -> startUpdateDownload(state.release)
+            UpdateDialogState.Downloaded -> startInstallDownloadedApk()
+            else -> Unit
+          }
+        },
+      )
     }
   }
 }

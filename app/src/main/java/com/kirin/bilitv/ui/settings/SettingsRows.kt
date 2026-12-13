@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.kirin.bilitv.R
-import com.kirin.bilitv.core.i18n.ChineseTextVariant
+import com.kirin.bilitv.core.i18n.AppLanguage
 import com.kirin.bilitv.core.player.CodecCapability
 import com.kirin.bilitv.core.player.PlaybackCodecPreference
 import com.kirin.bilitv.core.player.PlaybackQualityPreference
@@ -201,11 +201,10 @@ internal fun CodecCapability.playbackCodecOptions(): List<PlaybackCodecPreferenc
 }
 
 @Composable
-internal fun ChineseTextVariant.languageLabel(): String {
+internal fun AppLanguage.languageLabel(): String {
   return when (this) {
-    ChineseTextVariant.Simplified -> stringResource(R.string.settings_language_simplified)
-    ChineseTextVariant.HongKong -> stringResource(R.string.settings_language_hong_kong)
-    ChineseTextVariant.Taiwan -> stringResource(R.string.settings_language_taiwan)
+    AppLanguage.System -> stringResource(R.string.settings_language_system)
+    else -> endonym
   }
 }
 

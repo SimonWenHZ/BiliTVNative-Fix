@@ -18,6 +18,8 @@ class BiliApiClient(
     params: Map<String, String> = emptyMap(),
     sessData: String? = null,
     biliJct: String? = null,
+    buvid3: String? = null,
+    buvid4: String? = null,
   ): JsonElement = withContext(Dispatchers.IO) {
     val httpUrlBuilder = url.toHttpUrl().newBuilder()
     params.forEach { (key, value) ->
@@ -28,7 +30,7 @@ class BiliApiClient(
       .url(httpUrlBuilder.build())
       .get()
 
-    BiliHeaders.cookie(sessData, biliJct)?.let { cookie ->
+    BiliHeaders.cookie(sessData, biliJct, buvid3, buvid4)?.let { cookie ->
       requestBuilder.header("Cookie", cookie)
     }
 

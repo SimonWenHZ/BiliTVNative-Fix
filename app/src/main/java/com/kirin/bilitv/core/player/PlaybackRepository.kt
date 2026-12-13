@@ -15,6 +15,7 @@ import com.kirin.bilitv.core.network.obj
 import com.kirin.bilitv.core.network.requireBiliCodeOk
 import com.kirin.bilitv.core.network.rootObject
 import com.kirin.bilitv.core.network.string
+import com.kirin.bilitv.core.settings.AppSettingsStore
 import com.kirin.bilitv.core.storage.SessionStore
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
@@ -31,6 +32,7 @@ class PlaybackRepository(
   private val deviceBuvid: DeviceBuvidRepository,
   private val codecCapabilityProbe: CodecCapabilityProbe,
   private val progressStore: PlaybackProgressStore,
+  private val appSettingsStore: AppSettingsStore,
 ) {
   private val videoshotRepository = VideoshotRepository(
     apiClient = apiClient,
@@ -46,7 +48,6 @@ class PlaybackRepository(
     wbiSigner = wbiSigner,
     sessionStore = sessionStore,
   )
-  private val airJumpRepository = AirJumpRepository(apiClient)
 
   suspend fun getPlaybackInfo(
     request: PlaybackRequest,
@@ -140,6 +141,9 @@ class PlaybackRepository(
   }
 
   suspend fun getVideoMetadata(request: PlaybackRequest): PlaybackVideoMetadata {
+    if (request.seasonId > 0L || request.epId > 0L) {
+      getPgcSeasonMetadata(request)?.let { return it }
+    }
     val root = apiClient.getJson(
       url = BiliApiEndpoints.View,
       params = mapOf("bvid" to request.bvid),
@@ -180,6 +184,52 @@ class PlaybackRepository(
     )
   }
 
+  private suspend fun getPgcSeasonMetadata(request: PlaybackRequest): PlaybackVideoMetadata? {
+    val sessData = sessionStore.sessData.first()
+    val params = if (request.epId > 0L) {
+      mapOf("ep_id" to request.epId.toString())
+    } else {
+      mapOf("season_id" to request.seasonId.toString())
+    }
+    val root = apiClient.getJson(
+      url = BiliApiEndpoints.PgcSeason,
+      params = params,
+      sessData = sessData,
+    ).rootObject()
+    root.requireBiliCodeOk("pgc season")
+
+    val result = root.obj("result") ?: return null
+    val episodesJson = result["episodes"] as? JsonArray ?: return null
+    val episodes = episodesJson.mapIndexedNotNull { index, element ->
+      val episode = element.asObjectOrNull() ?: return@mapIndexedNotNull null
+      val cid = episode.long("cid")
+      if (cid <= 0L) return@mapIndexedNotNull null
+      PlaybackEpisode(
+        cid = cid,
+        page = index + 1,
+        title = episode.string("long_title").ifBlank { episode.string("title") },
+        durationSeconds = (episode.long("duration") / 1000L).toInt(),
+        bvid = episode.string("bvid"),
+        aid = episode.long("aid"),
+      )
+    }
+    val first = episodes.firstOrNull() ?: return null
+    val seasonTitle = result.string("title").ifBlank { result.string("season_title") }
+    return PlaybackVideoMetadata(
+      aid = first.aid,
+      bvid = first.bvid,
+      cid = first.cid,
+      title = seasonTitle.ifBlank { request.title },
+      ownerName = seasonTitle,
+      ownerFace = "",
+      ownerMid = 0L,
+      viewCount = 0,
+      danmakuCount = 0,
+      pubdate = 0L,
+      pages = episodes,
+    )
+  }
+
   suspend fun getOnlineCount(aid: Long, cid: Long): String? {
     if (aid <= 0L || cid <= 0L) {
       return null
@@ -217,8 +267,9 @@ class PlaybackRepository(
     return commentRepository.getComments(aid)
   }
 
-  suspend fun getAirJumpSegments(bvid: String): List<AirJumpSegment> {
-    return airJumpRepository.getAirJumpSegments(bvid)
+  suspend fun getAirJumpSegments(bvid: String, cid: Long): List<AirJumpSegment> {
+    val serverUrl = appSettingsStore.settings.first().airJumpServerUrl
+    return AirJumpRepository(apiClient, serverUrl).getAirJumpSegments(bvid, cid)
   }
 
   suspend fun getSavedProgress(bvid: String, cid: Long): PlaybackProgress? {

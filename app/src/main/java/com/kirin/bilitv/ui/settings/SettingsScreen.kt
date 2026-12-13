@@ -28,7 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.kirin.bilitv.R
-import com.kirin.bilitv.core.i18n.ChineseTextVariant
+import com.kirin.bilitv.core.i18n.AppLanguage
 import com.kirin.bilitv.core.model.HomeSection
 import com.kirin.bilitv.core.player.CodecCapability
 import com.kirin.bilitv.core.player.PlaybackCodecPreference
@@ -54,7 +54,7 @@ fun SettingsScreen(
   liquidGlassCardsSupported: Boolean,
   onLiquidGlassCardsEnabledChange: (Boolean) -> Unit,
   onHomeThemeVariantChange: (HomeThemeVariant) -> Unit,
-  onChineseTextVariantChange: (ChineseTextVariant) -> Unit,
+  onAppLanguageChange: (AppLanguage) -> Unit,
   onClearCache: () -> Unit,
   onSeekPreviewSpritesEnabledChange: (Boolean) -> Unit,
   onPlaybackQualityPreferenceChange: (PlaybackQualityPreference) -> Unit,
@@ -69,6 +69,7 @@ fun SettingsScreen(
   onAutoConfirmOnFocusChange: (Boolean) -> Unit,
   onAutoRefreshOnSwitchChange: (Boolean) -> Unit,
   onHomeSectionEnabledChange: (HomeSection, Boolean) -> Unit,
+  onCheckUpdates: () -> Unit,
 ) {
   val settingsListState = rememberLazyListState()
   val coroutineScope = rememberCoroutineScope()
@@ -82,7 +83,8 @@ fun SettingsScreen(
   val settingFocusRequesters = remember {
     mapOf(
       SettingsItemPlaybackQuality to FocusRequester(),
-      SettingsItemChineseTextVariant to FocusRequester(),
+      SettingsItemAppLanguage to FocusRequester(),
+      SettingsItemCheckUpdates to FocusRequester(),
       SettingsItemClearCache to FocusRequester(),
       SettingsItemPlaybackCodec to FocusRequester(),
       SettingsItemSeekPreviewSprites to FocusRequester(),
@@ -165,7 +167,7 @@ fun SettingsScreen(
         liquidGlassCardsSupported = liquidGlassCardsSupported,
         onLiquidGlassCardsEnabledChange = onLiquidGlassCardsEnabledChange,
         onHomeThemeVariantChange = onHomeThemeVariantChange,
-        onChineseTextVariantChange = onChineseTextVariantChange,
+        onAppLanguageChange = onAppLanguageChange,
         onClearCache = onClearCache,
         onSeekPreviewSpritesEnabledChange = onSeekPreviewSpritesEnabledChange,
         onPlaybackQualityPreferenceChange = onPlaybackQualityPreferenceChange,
@@ -182,6 +184,7 @@ fun SettingsScreen(
         onAboutSelected = {
           rightPanel = SettingsRightPanel.About
         },
+        onCheckUpdates = onCheckUpdates,
         modifier = Modifier.weight(1f),
       )
       when (rightPanel) {
@@ -214,7 +217,7 @@ private fun SettingsBehaviorColumn(
   liquidGlassCardsSupported: Boolean,
   onLiquidGlassCardsEnabledChange: (Boolean) -> Unit,
   onHomeThemeVariantChange: (HomeThemeVariant) -> Unit,
-  onChineseTextVariantChange: (ChineseTextVariant) -> Unit,
+  onAppLanguageChange: (AppLanguage) -> Unit,
   onClearCache: () -> Unit,
   onSeekPreviewSpritesEnabledChange: (Boolean) -> Unit,
   onPlaybackQualityPreferenceChange: (PlaybackQualityPreference) -> Unit,
@@ -229,6 +232,7 @@ private fun SettingsBehaviorColumn(
   onAutoConfirmOnFocusChange: (Boolean) -> Unit,
   onAutoRefreshOnSwitchChange: (Boolean) -> Unit,
   onAboutSelected: () -> Unit,
+  onCheckUpdates: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   CompositionLocalProvider(LocalBringIntoViewSpec provides SettingsBringIntoViewSpec) {
@@ -539,25 +543,41 @@ private fun SettingsBehaviorColumn(
         onClick = onClearCache,
       )
     }
-    item(key = "chinese-text-variant") {
-      val languageOptions = remember { ChineseTextVariant.entries.toList() }
-      val effectiveVariant = settings.chineseTextVariant
+    item(key = "app-language") {
+      val languageOptions = remember { AppLanguage.entries.toList() }
+      val effectiveLanguage = settings.appLanguage
       SettingsOptionRow(
         title = stringResource(R.string.settings_language_title),
         description = stringResource(R.string.settings_language_description),
-        value = effectiveVariant.languageLabel(),
+        value = effectiveLanguage.languageLabel(),
         modifier = Modifier
-          .focusRequester(focusRequesters.getValue(SettingsItemChineseTextVariant))
+          .focusRequester(focusRequesters.getValue(SettingsItemAppLanguage))
           .settingsBoundaryKeys(
-            itemIndex = SettingsItemChineseTextVariant,
+            itemIndex = SettingsItemAppLanguage,
             onMoveSettingFocus = onMoveSettingFocus,
             onMoveLeftToNav = onMoveLeftToNav,
           ),
-        onFocused = { onSettingFocused(SettingsItemChineseTextVariant) },
+        onFocused = { onSettingFocused(SettingsItemAppLanguage) },
         onClick = {
-          val currentIndex = languageOptions.indexOf(effectiveVariant).takeIf { it >= 0 } ?: 0
-          onChineseTextVariantChange(languageOptions[(currentIndex + 1) % languageOptions.size])
+          val currentIndex = languageOptions.indexOf(effectiveLanguage).takeIf { it >= 0 } ?: 0
+          onAppLanguageChange(languageOptions[(currentIndex + 1) % languageOptions.size])
         },
+      )
+    }
+    item(key = "check-updates") {
+      SettingsActionRow(
+        title = stringResource(R.string.settings_check_updates_title),
+        description = stringResource(R.string.settings_check_updates_description),
+        value = "",
+        modifier = Modifier
+          .focusRequester(focusRequesters.getValue(SettingsItemCheckUpdates))
+          .settingsBoundaryKeys(
+            itemIndex = SettingsItemCheckUpdates,
+            onMoveSettingFocus = onMoveSettingFocus,
+            onMoveLeftToNav = onMoveLeftToNav,
+          ),
+        onFocused = { onSettingFocused(SettingsItemCheckUpdates) },
+        onClick = onCheckUpdates,
       )
     }
     item(key = "about") {
@@ -612,7 +632,8 @@ private const val SettingsItemHomeThemeVariant = 14
 private const val SettingsItemAutoConfirmOnFocus = 15
 private const val SettingsItemAutoRefreshOnSwitch = 16
 private const val SettingsItemClearCache = 18
-private const val SettingsItemChineseTextVariant = 19
+private const val SettingsItemAppLanguage = 19
+private const val SettingsItemCheckUpdates = 21
 private const val SettingsItemAbout = 20
 
 private val SettingsFocusableItems = listOf(
@@ -632,7 +653,8 @@ private val SettingsFocusableItems = listOf(
   SettingsItemAutoConfirmOnFocus,
   SettingsItemAutoRefreshOnSwitch,
   SettingsItemClearCache,
-  SettingsItemChineseTextVariant,
+  SettingsItemAppLanguage,
+  SettingsItemCheckUpdates,
   SettingsItemAbout,
 )
 

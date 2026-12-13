@@ -23,7 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
+import com.kirin.bilitv.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kirin.bilitv.core.image.BiliImageSizing
 import com.kirin.bilitv.core.image.buildOwnerAvatarRequest
@@ -63,10 +65,10 @@ internal fun UserSpaceScreen(
     val state = viewState
     when (state) {
       UserFeedState.Loading -> VideoGridSkeleton()
-      UserFeedState.Empty -> FeedStatusScreen(message = "该 UP 主暂无投稿视频")
+      UserFeedState.Empty -> FeedStatusScreen(message = stringResource(R.string.space_empty))
       is UserFeedState.Failed -> FeedStatusScreen(
-        message = state.message.ifBlank { "加载失败" },
-        actionLabel = "重试",
+        message = state.message.ifBlank { stringResource(R.string.space_load_failed) },
+        actionLabel = stringResource(R.string.action_retry),
         onAction = { viewModel.loadFirstPage() },
       )
       is UserFeedState.Success -> SpaceGrid(

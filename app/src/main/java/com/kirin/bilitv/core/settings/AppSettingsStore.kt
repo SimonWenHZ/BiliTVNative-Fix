@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.kirin.bilitv.core.i18n.AppLanguage
 import com.kirin.bilitv.core.i18n.ChineseTextVariant
 import com.kirin.bilitv.core.model.HomeSection
 import com.kirin.bilitv.core.player.PlaybackCodecPreference
@@ -39,14 +40,28 @@ class AppSettingsStore(private val context: Context) {
         defaultVisualPerformanceMode
       }
 
+    val appLanguage = run {
+      val legacyVariant = preferences[Keys.ChineseTextVariant]?.let(ChineseTextVariant::fromKey)
+      when {
+        preferences[Keys.AppLanguage] != null -> AppLanguage.fromKey(preferences[Keys.AppLanguage])
+        legacyVariant != null -> when (legacyVariant) {
+          ChineseTextVariant.Simplified -> AppLanguage.Simplified
+          ChineseTextVariant.HongKong -> AppLanguage.HongKong
+          ChineseTextVariant.Taiwan -> AppLanguage.Taiwan
+        }
+        else -> AppLanguage.System
+      }
+    }
+
     AppSettings(
       visualPerformanceMode = visualPerformanceMode,
       homeThemeVariant = HomeThemeVariant.fromKey(preferences[Keys.HomeThemeVariant]),
-      chineseTextVariant = ChineseTextVariant.fromKey(preferences[Keys.ChineseTextVariant]),
+      appLanguage = appLanguage,
       playbackQualityPreference = PlaybackQualityPreference.fromKey(preferences[Keys.PlaybackQualityPreference]),
       playbackCodecPreference = preferences[Keys.PlaybackCodecPreference]?.let(PlaybackCodecPreference::fromKey) ?: PlaybackCodecPreference.H265,
       seekPreviewSpritesEnabled = preferences[Keys.SeekPreviewSpritesEnabled] ?: true,
       airJumpAssistantEnabled = preferences[Keys.AirJumpAssistantEnabled] ?: true,
+      airJumpServerUrl = preferences[Keys.AirJumpServerUrl].orEmpty(),
       confirmPlaybackExit = preferences[Keys.ConfirmPlaybackExit] ?: true,
       autoPlayNextEpisode = preferences[Keys.AutoPlayNextEpisode] ?: false,
       autoPlayRelatedVideo = preferences[Keys.AutoPlayRelatedVideo] ?: false,
@@ -77,9 +92,9 @@ class AppSettingsStore(private val context: Context) {
     }
   }
 
-  suspend fun setChineseTextVariant(variant: ChineseTextVariant) {
+  suspend fun setAppLanguage(language: AppLanguage) {
     context.biliDataStore.edit { preferences ->
-      preferences[Keys.ChineseTextVariant] = variant.key
+      preferences[Keys.AppLanguage] = language.key
     }
   }
 
@@ -104,6 +119,12 @@ class AppSettingsStore(private val context: Context) {
   suspend fun setAirJumpAssistantEnabled(enabled: Boolean) {
     context.biliDataStore.edit { preferences ->
       preferences[Keys.AirJumpAssistantEnabled] = enabled
+    }
+  }
+
+  suspend fun setAirJumpServerUrl(url: String) {
+    context.biliDataStore.edit { preferences ->
+      preferences[Keys.AirJumpServerUrl] = url.trim()
     }
   }
 
@@ -186,10 +207,12 @@ class AppSettingsStore(private val context: Context) {
     val VisualPerformanceMode = stringPreferencesKey("visual_performance_mode")
     val HomeThemeVariant = stringPreferencesKey("home_theme_variant")
     val ChineseTextVariant = stringPreferencesKey("chinese_text_variant")
+    val AppLanguage = stringPreferencesKey("app_language")
     val PlaybackQualityPreference = stringPreferencesKey("playback_quality_preference")
     val PlaybackCodecPreference = stringPreferencesKey("playback_codec_preference")
     val SeekPreviewSpritesEnabled = booleanPreferencesKey("seek_preview_sprites_enabled")
     val AirJumpAssistantEnabled = booleanPreferencesKey("air_jump_assistant_enabled")
+    val AirJumpServerUrl = stringPreferencesKey("air_jump_server_url")
     val ConfirmPlaybackExit = booleanPreferencesKey("confirm_playback_exit")
     val AutoPlayNextEpisode = booleanPreferencesKey("auto_play_next_episode")
     val AutoPlayRelatedVideo = booleanPreferencesKey("auto_play_related_video")

@@ -19,6 +19,10 @@ data class VideoSummary(
   val historyPart: String = "",
   val historyVideos: Int = 0,
   val isLive: Boolean = false,
-)
+  val seasonId: Long = 0L,
+  val epId: Long = 0L,
+) {
+  val isOgv: Boolean get() = seasonId > 0L
+}
 
 const val ProgressUnset = -1

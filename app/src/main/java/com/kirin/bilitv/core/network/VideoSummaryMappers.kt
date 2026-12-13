@@ -24,6 +24,62 @@ internal object VideoSummaryMappers {
     )
   }
 
+  /**
+   * 分区推荐流（region/feed/rcmd）稿件：作者在 author 字段，封面在 cover 字段。
+   */
+  fun fromRegionArchive(json: JsonObject): VideoSummary {
+    val author = json.obj("author")
+    val stat = json.obj("stat")
+    return VideoSummary(
+      bvid = json.string("bvid"),
+      title = json.string("title"),
+      pic = fixPicUrl(json.string("cover").ifBlank { json.string("pic") }),
+      ownerName = author?.string("name").orEmpty(),
+      ownerFace = fixPicUrl(author?.string("face").orEmpty()),
+      ownerMid = author?.long("mid") ?: 0L,
+      view = BiliNumberParser.toInt(stat?.get("view")),
+      danmaku = BiliNumberParser.toInt(stat?.get("danmaku")),
+      duration = BiliNumberParser.parseDuration(json["duration"]),
+      pubdate = json.long("pubdate"),
+      badge = filterBadge(json.string("badge")),
+    )
+  }
+
+  /**
+   * 番剧（PGC）卡片：season_id/episode_id 定位，无稿件 bvid；剧集与稿件映射在播放阶段解析。
+   */
+  fun fromPgcAnime(json: JsonObject): VideoSummary {
+    val stat = json.obj("stat")
+    val inline = json.obj("inline")
+    val hover = json.obj("hover")
+    val episodeId = json.long("episode_id").takeIf { it > 0L }
+      ?: inline?.long("ep_id") ?: 0L
+    val seasonId = json.long("season_id")
+    val hoverTags = hover?.let { it["text"] }
+    val tagText = (hoverTags as? kotlinx.serialization.json.JsonArray)
+      ?.mapNotNull { it.toString().trim().trim('"') }
+      ?.filter { it.isNotBlank() }
+      ?.joinToString(" / ")
+      .orEmpty()
+    val badge = json.string("rating").takeIf { it.isNotBlank() }
+      ?.let { "$it 分" }.orEmpty()
+    return VideoSummary(
+      bvid = "",
+      title = json.string("title"),
+      pic = fixPicUrl(json.string("cover")),
+      ownerName = json.string("sub_title").ifBlank { tagText },
+      ownerFace = "",
+      ownerMid = 0L,
+      view = BiliNumberParser.toInt(stat?.get("view")),
+      danmaku = BiliNumberParser.toInt(stat?.get("danmaku")),
+      duration = 0,
+      pubdate = 0L,
+      badge = filterBadge(badge),
+      seasonId = seasonId,
+      epId = episodeId,
+    )
+  }
+
   fun fromDynamicItem(json: JsonObject): VideoSummary? {
     if (json["visible"]?.jsonPrimitive?.booleanOrNull == false) {
       return null

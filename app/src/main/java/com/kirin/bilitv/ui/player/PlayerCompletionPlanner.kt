@@ -19,6 +19,7 @@ internal fun PlaybackRequest.nextEpisodeCompletion(
   }
   val nextEpisode = pages.getOrNull(currentIndex + 1) ?: return null
   val nextRequest = copy(
+    bvid = nextEpisode.bvid.ifBlank { bvid },
     cid = nextEpisode.cid,
     startPositionMs = 0L,
     preferredQualityId = selectedQualityId,

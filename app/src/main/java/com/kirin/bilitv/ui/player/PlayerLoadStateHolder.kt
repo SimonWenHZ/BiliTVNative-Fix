@@ -297,6 +297,7 @@ private fun PlaybackRequest.withResolvedMetadata(
   cid: Long,
 ): PlaybackRequest {
   return copy(
+    bvid = bvid.ifBlank { metadata?.bvid.orEmpty() },
     cid = cid,
     aid = aid.takeIf { it > 0L } ?: metadata?.aid ?: 0L,
     title = title.ifBlank { metadata?.title.orEmpty() },
