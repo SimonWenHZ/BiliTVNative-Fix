@@ -11,6 +11,10 @@
 >
 > 本 fork 在上述基础上针对长视频选流、播放降级、TV 遥控器适配等问题做了修复与调整；若上游项目有更新，仍以原仓库为准。
 
+## 项目说明（源自上游 BiliTVNative）
+
+> 以下内容均来自上游 [BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative) 项目的说明。
+
 BiliTVNative 是一个面向 Android TV 与 Android 平板的原生 B 站客户端实验项目，使用 Kotlin、Jetpack Compose、Compose for TV 和 Media3 构建大屏观看体验。
 
 项目最初以电视遥控器交互为核心，目前已经增加平板触控界面，并完成一轮渐进式 MVVM 改造。TV 与平板共享 Repository、ViewModel、播放器和业务模型，导航外壳、视频网格、搜索入口和播放器控制层则根据设备与输入方式分别适配，避免两端交互互相干扰。

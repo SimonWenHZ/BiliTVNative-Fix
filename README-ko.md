@@ -11,6 +11,10 @@
 >
 > 이 포크는 위를 바탕으로 긴 영상 스트림 선택, 재생 다운그레이드, TV 리모컨 적응 등의 수정과 조정을 더한 것입니다. 업스트림에 갱신이 있으면 원본 저장소를 우선합니다.
 
+## 프로젝트 설명(업스트림 BiliTVNative에서)
+
+> 다음 내용은 업스트림 [BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative) 프로젝트의 설명을 옮겨 왔습니다.
+
 BiliTVNative은 Android TV와 Android 태블릿을 위한 네이티브 Bilibili 클라이언트 실험 프로젝트로, Kotlin, Jetpack Compose, Compose for TV, Media3로 대화면 시청 환경을 구축합니다.
 
 처음에는 TV 리모컨 조작을 중심으로 시작했으며, 현재는 태블릿 터치 인터페이스를 추가하고 점진적 MVVM 리팩터링을 한 차례 마쳤습니다. TV와 태블릿은 Repository, ViewModel, 플레이어, 비즈니스 모델을 공유하며, 내비게이션 셸, 영상 그리드, 검색 진입점, 플레이어 제어 계층은 기기와 입력 방식에 따라 따로 적용되어 두 상호작용 방식이 서로 간섭하지 않도록 합니다.

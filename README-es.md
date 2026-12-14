@@ -11,6 +11,10 @@
 >
 > Este fork aplica correcciones y ajustes sobre selección de flujo en vídeos largos, degradación de reproducción y adaptación al mando de TV, sobre el trabajo de upstream; si el upstream se actualiza, prevalece el repositorio original.
 
+## Descripción del proyecto (de BiliTVNative upstream)
+
+> El siguiente contenido procede del README del proyecto upstream [BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative).
+
 BiliTVNative es un proyecto experimental de cliente nativo de Bilibili para Android TV y tabletas Android, construido con Kotlin, Jetpack Compose, Compose for TV y Media3 para una experiencia de visualización en pantalla grande.
 
 El proyecto empezó centrado en la interacción con el mando de TV y ahora incluye la interfaz táctil para tabletas, junto con una refactorización MVVM progresiva. TV y tabletas comparten el mismo Repository, ViewModel, reproductor y modelos de negocio; la shell de navegación, la cuadrícula de vídeos, la entrada de búsqueda y la capa de control del reproductor se adaptan por dispositivo y método de entrada para que ambos estilos de interacción no interfieran entre sí.

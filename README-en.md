@@ -11,6 +11,10 @@
 >
 > This fork applies fixes and tweaks around long-video stream selection, playback downgrade, and TV remote adaptation on top of the upstream work; upstream remains the source of truth when it updates.
 
+## Project Overview (from upstream BiliTVNative)
+
+> The following content is taken from the upstream [BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative) project README.
+
 BiliTVNative is an experimental native Bilibili client for Android TV and Android tablets, built with Kotlin, Jetpack Compose, Compose for TV, and Media3 to deliver a large-screen viewing experience.
 
 The project started around TV remote-control interaction and has since added a tablet touch interface and a progressive MVVM refactor. TV and tablets share the same Repository, ViewModel, player, and business models; the navigation shell, video grid, search entry, and player control layer are adapted separately per device and input method so the two interaction styles do not interfere with each other.
