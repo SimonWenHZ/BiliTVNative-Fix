@@ -8,8 +8,8 @@
 > - **[MyTVB](https://github.com/qianxuntudou-ops/MyTVB)** — 作者 [qianxuntudou-ops](https://github.com/qianxuntudou-ops)。インターフェース修正の方針（WBI 署名、TV appkey、playurl 全档、buvid リスク制御など）をこのプロジェクトから採用しました。
 > - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — スキップ区間アシスタントはその hashID（k-匿名）スキップ区間プロトコルに互換。Ajay Ramachandran とコミュニティの区間标注に感謝します。
 > - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** — B 站向けスキップ区間インスタンスとコミュニティ生態はこのプロジェクトを参考にしました。
->
-> 本 fork は上記をもとに、長尺動画のストリーム選択、再生の降段、TV リモコン適応などの修正と調整を加えたものです。上流に更新がある場合は原リポジトリを優先します。
+
+本 fork は上記をもとに、長尺動画のストリーム選択、再生の降段、TV リモコン適応などの修正と調整を加えたものです。上流に更新がある場合は原リポジトリを優先します。
 
 **動作環境**：Android 6.0（API 23）以上。本プロジェクトの旧バージョンから上書き更新インストールすれば、ログイン状態と再生進捗を保持できます。本パッケージの署名は上流原版と異なるため、原版を上書きして署名検証の衝突がある場合は原版を先にアンインストールしてください。
 

@@ -8,8 +8,8 @@
 > - **[MyTVB](https://github.com/qianxuntudou-ops/MyTVB)** —— 原作者 [qianxuntudou-ops](https://github.com/qianxuntudou-ops)，接口修復方案（WBI 簽名、TV appkey、playurl 全套檔位、buvid 風控等）取自該專案。
 > - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** —— 空降助手相容其 hashID（K-匿名）跳過片段協議，感謝 Ajay Ramachandran 與社區的片段標注貢獻。
 > - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** —— B 站空降助手片段實例與社區生態參考該專案。
->
-> 本 fork 在上述基礎上針對長影片選流、播放降級、TV 遙控器適配等問題做了修復與調整；若上游專案有更新，仍以原倉庫為準。
+
+本 fork 在上述基礎上針對長影片選流、播放降級、TV 遙控器適配等問題做了修復與調整；若上游專案有更新，仍以原倉庫為準。
 
 **安裝要求**：Android 6.0（API 23）及以上裝置。從本專案舊版本覆蓋更新安裝，可保留登入態與播放進度；本包簽名與上游原版不同，若由原版直接覆蓋安裝出現簽名校驗衝突，需先卸載原版。
 
