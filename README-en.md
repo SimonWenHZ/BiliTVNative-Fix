@@ -21,6 +21,8 @@ The project started around TV remote-control interaction and has since added a t
 
 The goal is not a minimal shell but to balance real-world concerns on large screens: playback stability, TV remote focus control, tablet touch efficiency, danmaku performance, home-page visual quality, and smoothness across hardware tiers.
 
+**Requirements:** Android 6.0 (API 23) or above. An in-place update keeps your login state and playback progress; this package is signed with a different certificate than the original, so uninstall the original first if a signature conflict occurs.
+
 Live streaming is deferred and out of scope for the current version.
 
 ## Screenshots

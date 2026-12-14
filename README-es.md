@@ -21,6 +21,8 @@ El proyecto empezó centrado en la interacción con el mando de TV y ahora inclu
 
 El objetivo no es una carcasa mínima, sino equilibrar los problemas reales en pantallas grandes: estabilidad de reproducción, control de foco con el mando de TV, eficiencia táctil en tableta, rendimiento del danmaku, calidad visual de la página de inicio y fluidez en distintos niveles de hardware.
 
+**Requisitos:** Android 6.0 (API 23) o superior. La instalación por encima conserva el inicio de sesión y el progreso de reproducción; este paquete usa una firma distinta a la original, así que desinstala la original primero si hay conflicto de firma.
+
 La transmisión en vivo queda aplazada y fuera del alcance de la versión actual.
 
 ## Capturas de pantalla
