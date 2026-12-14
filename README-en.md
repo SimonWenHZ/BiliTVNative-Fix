@@ -23,6 +23,10 @@ The goal is not a minimal shell but to balance real-world concerns on large scre
 
 **Requirements:** Android 6.0 (API 23) or above. Updating in place over an older version of this project keeps your login state and playback progress; this package is signed with a different certificate than the upstream original, so if installing over the original causes a signature conflict, uninstall the original first.
 
+**Package choice:**
+- `armeabi-v7a` (32-bit): older/common TVs, TV boxes, and other 32-bit devices.
+- `arm64-v8a` (64-bit): modern tablets, TVs, and other 64-bit devices; prefer this if your device supports 64-bit.
+
 Live streaming is deferred and out of scope for the current version.
 
 ## Screenshots

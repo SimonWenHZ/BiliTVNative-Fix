@@ -23,6 +23,10 @@ El objetivo no es una carcasa mínima, sino equilibrar los problemas reales en p
 
 **Requisitos:** Android 6.0 (API 23) o superior. Actualizar por encima de una versión anterior de este proyecto conserva el inicio de sesión y el progreso de reproducción; este paquete usa una firma distinta a la original de upstream, así que si al instalar sobre la original hay conflicto de firma, desinstala la original primero.
 
+**Elección del paquete:**
+- `armeabi-v7a` (32 bits): TVs antiguos/comunes, cajas de TV y otros dispositivos de 32 bits.
+- `arm64-v8a` (64 bits): tabletas, TVs y otros dispositivos de 64 bits; elige este si tu dispositivo soporta 64 bits.
+
 La transmisión en vivo queda aplazada y fuera del alcance de la versión actual.
 
 ## Capturas de pantalla
