@@ -66,7 +66,7 @@ La transmisión en vivo queda aplazada y fuera del alcance de la versión actual
 
 ## Idiomas
 
-La interfaz admite los siguientes idiomas, conmutables en **Ajustes → Idioma**:
+La interfaz admite los siguientes idiomas, conmutables en **Ajustes → Idioma**; sin una elección manual, sigue por defecto el idioma del sistema:
 
 - Seguir el sistema
 - Chino simplificado

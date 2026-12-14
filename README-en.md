@@ -66,7 +66,7 @@ Live streaming is deferred and out of scope for the current version.
 
 ## Languages
 
-The interface supports the following languages, switchable in **Settings → Language**:
+The interface supports the following languages, switchable in **Settings → Language**; by default (without a manual choice) it follows the system language:
 
 - Follow system
 - Simplified Chinese
