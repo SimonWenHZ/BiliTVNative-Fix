@@ -1,7 +1,15 @@
-# BiliTVNative
+# BiliTVNative-fix
 
 **语言 / Language:**
 [简体中文](README.md) · [繁體中文](README-zh-TW.md) · [English](README-en.md) · [日本語](README-ja.md) · [Español](README-es.md) · [한국어](README-ko.md)
+
+> **출처 및 크레딧:**
+> - **[BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative)** — 원작자 [Hyper-Beast](https://github.com/Hyper-Beast) (kirin). 본 프로젝트의 UI 로직과 플레이어 경험은 모두 이 프로젝트에서 비롯되었습니다.
+> - **[MyTVB](https://github.com/qianxuntudou-ops/MyTVB)** — 원작자 [qianxuntudou-ops](https://github.com/qianxuntudou-ops). 인터페이스 수정 방안(WBI 서명, TV appkey, playurl 전체 등급, buvid 위험 제어 등)은 이 프로젝트에서 가져왔습니다.
+> - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — 스킵 구간 어시스턴트는 그 hashID(k-익명) 구간 스킵 프로토콜을 호환합니다. Ajay Ramachandran과 커뮤니티의 구간 표 기여에 감사드립니다.
+> - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** — Bilibili 스킵 구간 인스턴스와 커뮤니티 생태는 이 프로젝트를 참고했습니다.
+>
+> 이 포크는 위를 바탕으로 긴 영상 스트림 선택, 재생 다운그레이드, TV 리모컨 적응 등의 수정과 조정을 더한 것입니다. 업스트림에 갱신이 있으면 원본 저장소를 우선합니다.
 
 BiliTVNative은 Android TV와 Android 태블릿을 위한 네이티브 Bilibili 클라이언트 실험 프로젝트로, Kotlin, Jetpack Compose, Compose for TV, Media3로 대화면 시청 환경을 구축합니다.
 

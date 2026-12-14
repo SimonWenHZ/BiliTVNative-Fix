@@ -1,7 +1,15 @@
-# BiliTVNative
+# BiliTVNative-fix
 
 **語言 / Language:**
 [简体中文](README.md) · [繁體中文](README-zh-TW.md) · [English](README-en.md) · [日本語](README-ja.md) · [Español](README-es.md) · [한국어](README-ko.md)
+
+> **來源與致謝：**
+> - **[BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative)** —— 原作者 [Hyper-Beast](https://github.com/Hyper-Beast)（kirin），本專案全部 UI 邏輯與播放器體驗來自該專案。
+> - **[MyTVB](https://github.com/qianxuntudou-ops/MyTVB)** —— 原作者 [qianxuntudou-ops](https://github.com/qianxuntudou-ops)，接口修復方案（WBI 簽名、TV appkey、playurl 全套檔位、buvid 風控等）取自該專案。
+> - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** —— 空降助手相容其 hashID（K-匿名）跳過片段協議，感謝 Ajay Ramachandran 與社區的片段標注貢獻。
+> - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** —— B 站空降助手片段實例與社區生態參考該專案。
+>
+> 本 fork 在上述基礎上針對長影片選流、播放降級、TV 遙控器適配等問題做了修復與調整；若上游專案有更新，仍以原倉庫為準。
 
 BiliTVNative 是一個面向 Android TV 與 Android 平板的原生 B 站客戶端實驗專案，使用 Kotlin、Jetpack Compose、Compose for TV 和 Media3 建構大螢幕觀看體驗。
 

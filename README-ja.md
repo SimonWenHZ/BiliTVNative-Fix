@@ -1,7 +1,15 @@
-# BiliTVNative
+# BiliTVNative-fix
 
 **语言 / Language:**
 [简体中文](README.md) · [繁體中文](README-zh-TW.md) · [English](README-en.md) · [日本語](README-ja.md) · [Español](README-es.md) · [한국어](README-ko.md)
+
+> **出典とクレジット:**
+> - **[BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative)** — 作者 [Hyper-Beast](https://github.com/Hyper-Beast)（kirin）。本プロジェクトの UI ロジックとプレイヤー体験はすべてこのプロジェクトに由来します。
+> - **[MyTVB](https://github.com/qianxuntudou-ops/MyTVB)** — 作者 [qianxuntudou-ops](https://github.com/qianxuntudou-ops)。インターフェース修正の方針（WBI 署名、TV appkey、playurl 全档、buvid リスク制御など）をこのプロジェクトから採用しました。
+> - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — スキップ区間アシスタントはその hashID（k-匿名）スキップ区間プロトコルに互換。Ajay Ramachandran とコミュニティの区間标注に感謝します。
+> - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** — B 站向けスキップ区間インスタンスとコミュニティ生態はこのプロジェクトを参考にしました。
+>
+> 本 fork は上記をもとに、長尺動画のストリーム選択、再生の降段、TV リモコン適応などの修正と調整を加えたものです。上流に更新がある場合は原リポジトリを優先します。
 
 BiliTVNative は Android TV と Android タブレット向けのネイティブな B 站クライアント実験プロジェクトです。Kotlin、Jetpack Compose、Compose for TV、Media3 を使って大画面での視聴体験を構築しています。
 

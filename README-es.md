@@ -1,7 +1,15 @@
-# BiliTVNative
+# BiliTVNative-fix
 
 **语言 / Language:**
 [简体中文](README.md) · [繁體中文](README-zh-TW.md) · [English](README-en.md) · [日本語](README-ja.md) · [Español](README-es.md) · [한국어](README-ko.md)
+
+> **Origen y créditos:**
+> - **[BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative)** — autor original [Hyper-Beast](https://github.com/Hyper-Beast) (kirin); toda la lógica de UI y la experiencia del reproductor de este proyecto proceden de él.
+> - **[MyTVB](https://github.com/qianxuntudou-ops/MyTVB)** — autor original [qianxuntudou-ops](https://github.com/qianxuntudou-ops); el enfoque de corrección de la API (firma WBI, appkey de TV, todos los niveles de playurl, control de riesgo buvid, etc.) procede de él.
+> - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — el SponsorSkip sigue su protocolo de segmentos omitidos por hashID (k-anonimato); gracias a Ajay Ramachandran y a la comunidad por las contribuciones de segmentos.
+> - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** — la instancia de segmentos omitidos de Bilibili y el ecosistema comunitario toman como referencia este proyecto.
+>
+> Este fork aplica correcciones y ajustes sobre selección de flujo en vídeos largos, degradación de reproducción y adaptación al mando de TV, sobre el trabajo de upstream; si el upstream se actualiza, prevalece el repositorio original.
 
 BiliTVNative es un proyecto experimental de cliente nativo de Bilibili para Android TV y tabletas Android, construido con Kotlin, Jetpack Compose, Compose for TV y Media3 para una experiencia de visualización en pantalla grande.
 
