@@ -11,6 +11,12 @@
 >
 > Este fork aplica correcciones y ajustes sobre selección de flujo en vídeos largos, degradación de reproducción y adaptación al mando de TV, sobre el trabajo de upstream; si el upstream se actualiza, prevalece el repositorio original.
 
+**Requisitos:** Android 6.0 (API 23) o superior. Actualizar por encima de una versión anterior de este proyecto conserva el inicio de sesión y el progreso de reproducción; este paquete usa una firma distinta a la original de upstream, así que si al instalar sobre la original hay conflicto de firma, desinstala la original primero.
+
+**Elección del paquete:**
+- `armeabi-v7a` (32 bits): TVs antiguos/comunes, cajas de TV y otros dispositivos de 32 bits.
+- `arm64-v8a` (64 bits): tabletas, TVs y otros dispositivos de 64 bits; elige este si tu dispositivo soporta 64 bits.
+
 ## Descripción del proyecto (de BiliTVNative upstream)
 
 > El siguiente contenido procede del README del proyecto upstream [BiliTVNative](https://github.com/Hyper-Beast/BiliTVNative).
@@ -20,12 +26,6 @@ BiliTVNative es un proyecto experimental de cliente nativo de Bilibili para Andr
 El proyecto empezó centrado en la interacción con el mando de TV y ahora incluye la interfaz táctil para tabletas, junto con una refactorización MVVM progresiva. TV y tabletas comparten el mismo Repository, ViewModel, reproductor y modelos de negocio; la shell de navegación, la cuadrícula de vídeos, la entrada de búsqueda y la capa de control del reproductor se adaptan por dispositivo y método de entrada para que ambos estilos de interacción no interfieran entre sí.
 
 El objetivo no es una carcasa mínima, sino equilibrar los problemas reales en pantallas grandes: estabilidad de reproducción, control de foco con el mando de TV, eficiencia táctil en tableta, rendimiento del danmaku, calidad visual de la página de inicio y fluidez en distintos niveles de hardware.
-
-**Requisitos:** Android 6.0 (API 23) o superior. Actualizar por encima de una versión anterior de este proyecto conserva el inicio de sesión y el progreso de reproducción; este paquete usa una firma distinta a la original de upstream, así que si al instalar sobre la original hay conflicto de firma, desinstala la original primero.
-
-**Elección del paquete:**
-- `armeabi-v7a` (32 bits): TVs antiguos/comunes, cajas de TV y otros dispositivos de 32 bits.
-- `arm64-v8a` (64 bits): tabletas, TVs y otros dispositivos de 64 bits; elige este si tu dispositivo soporta 64 bits.
 
 La transmisión en vivo queda aplazada y fuera del alcance de la versión actual.
 
