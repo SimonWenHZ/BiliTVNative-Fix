@@ -16,6 +16,7 @@ Este fork aplica correcciones y ajustes sobre selección de flujo en vídeos lar
 **Elección del paquete:**
 - `armeabi-v7a` (32 bits): TVs antiguos/comunes, cajas de TV y otros dispositivos de 32 bits.
 - `arm64-v8a` (64 bits): tabletas, TVs y otros dispositivos de 64 bits; elige este si tu dispositivo soporta 64 bits.
+- `universal` (universal): incluye tanto so de 32 bits como de 64 bits; se instala directamente sin elegir ABI. Mayor tamaño que los paquetes por ABI; elígelo si no conoces la arquitectura del dispositivo.
 
 ## Descripción del proyecto (de BiliTVNative upstream)
 

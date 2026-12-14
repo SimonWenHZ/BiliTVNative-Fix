@@ -16,6 +16,7 @@ This fork applies fixes and tweaks around long-video stream selection, playback 
 **Package choice:**
 - `armeabi-v7a` (32-bit): older/common TVs, TV boxes, and other 32-bit devices.
 - `arm64-v8a` (64-bit): modern tablets, TVs, and other 64-bit devices; prefer this if your device supports 64-bit.
+- `universal` (universal): bundles both 32-bit and 64-bit so; install directly without picking an ABI. Larger than the per-ABI packages; choose this when you are unsure of the device architecture.
 
 ## Project Overview (from upstream BiliTVNative)
 
