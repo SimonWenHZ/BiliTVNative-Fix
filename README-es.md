@@ -34,19 +34,19 @@ La transmisión en vivo queda aplazada y fuera del alcance de la versión actual
 
 > Las capturas muestran principalmente la interfaz TV / Remote; en las tabletas se cambia automáticamente a barra de navegación superior, cuadrícula Touch, entrada de búsqueda del sistema y capa de control táctil del reproductor.
 
-<img width="2048" height="1104" alt="image" src="https://github.com/user-attachments/assets/dd043188-5cb2-422b-8905-320ddac69473" />
+<img width="2048" height="1104" alt="image" src="screenshots/screenshot-01.png" />
 
-<img width="2244" height="1216" alt="image" src="https://github.com/user-attachments/assets/9ecc0460-011f-4618-880c-46b7ecb368c8" />
+<img width="2244" height="1216" alt="image" src="screenshots/screenshot-02.png" />
 
-<img width="2238" height="1218" alt="image" src="https://github.com/user-attachments/assets/8bc33ebd-013f-4041-b64b-2e377ee685ee" />
+<img width="2238" height="1218" alt="image" src="screenshots/screenshot-03.png" />
 
-<img width="2248" height="1220" alt="image" src="https://github.com/user-attachments/assets/e2af9862-f306-413b-bf07-0b8a5e8686c8" />
+<img width="2248" height="1220" alt="image" src="screenshots/screenshot-04.png" />
 
-<img width="2248" height="1212" alt="image" src="https://github.com/user-attachments/assets/758dd11d-4c6f-485a-ac15-a3b0811ee122" />
+<img width="2248" height="1212" alt="image" src="screenshots/screenshot-05.png" />
 
-<img width="2242" height="1216" alt="image" src="https://github.com/user-attachments/assets/2b9832f6-948b-4bbf-a14e-bddd7679b388" />
+<img width="2242" height="1216" alt="image" src="screenshots/screenshot-06.png" />
 
-<img width="2230" height="1232" alt="image" src="https://github.com/user-attachments/assets/1589bc8c-6427-43b7-9f56-3e963f6486fb" />
+<img width="2230" height="1232" alt="image" src="screenshots/screenshot-07.png" />
 
 ## Funciones
 
