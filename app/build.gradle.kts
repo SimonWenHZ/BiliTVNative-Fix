@@ -4,6 +4,23 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
+// 固定 release 签名：从仓库根目录 keystore.properties 读取（不入版本库）。
+// 该文件缺失时回落到 debug 签名，便于他人 clone 后直接构建。
+// 注：此脚本内 `java` 已被 Gradle 的 java 扩展占用，故不用 java.util.Properties。
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = mutableMapOf<String, String>().apply {
+  if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.readLines()
+      .map { it.trim() }
+      .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains('=') }
+      .forEach { line ->
+        val separator = line.indexOf('=')
+        put(line.substring(0, separator).trim(), line.substring(separator + 1).trim())
+      }
+  }
+}
+val releaseStoreFilePath = keystoreProperties["storeFile"]?.takeIf { it.isNotEmpty() }
+
 val releaseAbis = setOf("armeabi-v7a", "arm64-v8a")
 val emulatorValidationAbis = setOf("x86", "x86_64")
 val targetAbi = providers.gradleProperty("targetAbi").orNull?.trim()?.takeIf { it.isNotEmpty() }
@@ -37,13 +54,28 @@ android {
 
   }
 
+  signingConfigs {
+    if (releaseStoreFilePath != null) {
+      create("release") {
+        storeFile = rootProject.file(releaseStoreFilePath)
+        storePassword = keystoreProperties["storePassword"]
+        keyAlias = keystoreProperties["keyAlias"]
+        keyPassword = keystoreProperties["keyPassword"]
+      }
+    }
+  }
+
   buildTypes {
     debug {
       isMinifyEnabled = false
       isShrinkResources = false
     }
     release {
-      signingConfig = signingConfigs.getByName("debug")
+      signingConfig = if (releaseStoreFilePath != null) {
+        signingConfigs.getByName("release")
+      } else {
+        signingConfigs.getByName("debug")
+      }
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(
