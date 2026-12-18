@@ -35,8 +35,6 @@ internal class DynamicFeedViewModel(
       return
     }
 
-    refreshFollowedUps()
-
     val requestId = ++firstPageRequestId
     nextOffset = ""
     firstPageJob?.cancel()
@@ -45,9 +43,11 @@ internal class DynamicFeedViewModel(
 
     firstPageJob = viewModelScope.launch {
       var nextOffsetValue = ""
+      var recentUps: List<FollowedUp> = emptyList()
       val nextState = try {
         val page = videoRepository.getDynamicFeed()
         nextOffsetValue = page.offset
+        recentUps = page.recentUps
         if (page.videos.isEmpty()) {
           UserFeedState.Empty
         } else {
@@ -70,6 +70,7 @@ internal class DynamicFeedViewModel(
       loadedOnce = true
       nextOffset = nextOffsetValue
       _viewState.value = UserFeedViewState(nextState)
+      refreshFollowedUps(recentUps = recentUps)
     }
   }
 
@@ -86,11 +87,11 @@ internal class DynamicFeedViewModel(
     loadFirstPage(forceRefresh = true)
   }
 
-  private fun refreshFollowedUps() {
+  private fun refreshFollowedUps(recentUps: List<FollowedUp>) {
     viewModelScope.launch {
       runCatching { videoRepository.getFollowedUpers() }
-        .onSuccess { _followedUps.value = it }
-        .onFailure { _followedUps.value = emptyList() }
+        .onSuccess { followings -> _followedUps.value = mergeFollowedUps(recentUps, followings) }
+        .onFailure { _followedUps.value = recentUps }
     }
   }
 
@@ -142,4 +143,26 @@ internal class DynamicFeedViewModel(
       }
     }
   }
+}
+
+/**
+ * 关注页横排排序：动态首屏里有新投稿的 UP 按投稿时间倒序排前面，
+ * 其余关注对象保持关注列表原顺序补在后面。
+ */
+private fun mergeFollowedUps(
+  recentUps: List<FollowedUp>,
+  followings: List<FollowedUp>,
+): List<FollowedUp> {
+  if (recentUps.isEmpty()) {
+    return followings
+  }
+  val followedMids = followings.mapTo(HashSet()) { it.mid }
+  val orderedHead = (if (followedMids.isEmpty()) recentUps else recentUps.filter { it.mid in followedMids })
+    .distinctBy { it.mid }
+  if (orderedHead.isEmpty()) {
+    return followings
+  }
+  val headMids = orderedHead.mapTo(HashSet()) { it.mid }
+  val tail = followings.filterNot { it.mid in headMids }
+  return orderedHead + tail
 }

@@ -5,6 +5,9 @@ import com.kirin.bilitv.core.model.VideoSummary
 import com.kirin.bilitv.core.storage.SessionStore
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 internal class UserFeedRepository(
   private val apiClient: BiliApiClient,
@@ -40,15 +43,23 @@ internal class UserFeedRepository(
       .mapNotNull(VideoSummaryMappers::fromDynamicItem)
       .filter { it.bvid.isNotBlank() }
 
+    val recentUps = items
+      .mapNotNull { it.asObjectOrNull() }
+      .mapNotNull { item -> item.recentArchiveAuthorOrNull() }
+      .sortedByDescending { (_, pubTs) -> pubTs }
+      .map { (up, _) -> up }
+      .distinctBy { it.mid }
+
     return DynamicFeedPage(
       videos = videos,
       offset = data.string("offset"),
       hasMore = data.boolean("has_more"),
+      recentUps = recentUps,
     )
   }
 
   suspend fun getFollowedUpers(
-    orderType: String? = FollowedUpOrderMostVisited,
+    orderType: String? = null,
     pageSize: Int = FollowedUpPageSize,
   ): List<FollowedUp> {
     val session = sessionStore.session.first()
@@ -134,6 +145,7 @@ data class DynamicFeedPage(
   val videos: List<VideoSummary>,
   val offset: String,
   val hasMore: Boolean,
+  val recentUps: List<FollowedUp> = emptyList(),
 )
 
 data class HistoryFeedPage(
@@ -146,8 +158,31 @@ data class HistoryFeedPage(
 private const val DynamicAllFeatures =
   "itemOpusStyle,listOnlyfans,opusBigCover,onlyfansVote,decorationCard,onlyfansAssetsV2,forwardListHidden,ugcDelete"
 private const val DynamicWebLocation = "333.1365"
-private const val FollowedUpOrderMostVisited = "attention"
 private const val FollowedUpPageSize = 50
+
+private fun JsonObject.recentArchiveAuthorOrNull(): Pair<FollowedUp, Long>? {
+  val modules = obj("modules") ?: return null
+  val author = modules.obj("module_author") ?: return null
+  // 只统计"投稿"：转发、图文、直播等动态一律不参与排序
+  val majorType = modules.obj("module_dynamic")?.obj("major")?.string("type").orEmpty()
+  if (majorType != "MAJOR_TYPE_ARCHIVE") {
+    return null
+  }
+  val following = author["following"]
+    ?.let { element -> runCatching { element.jsonPrimitive.booleanOrNull }.getOrNull() }
+  if (following == false) {
+    return null
+  }
+  val mid = author.long("mid")
+  if (mid <= 0L) return null
+  val up = FollowedUp(
+    mid = mid,
+    uname = author.string("name"),
+    face = normalizeFaceUrl(author.string("face")),
+    sign = "",
+  )
+  return up to author.long("pub_ts")
+}
 
 private fun normalizeFaceUrl(url: String): String {
   return when {
