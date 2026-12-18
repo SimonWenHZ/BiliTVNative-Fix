@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
@@ -47,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.kirin.bilitv.R
 import com.kirin.bilitv.core.image.buildOwnerAvatarRequest
@@ -627,6 +629,15 @@ private fun VideoCover(
       )
     }
 
+    if (video.chargingExclusive) {
+      ChargingBadge(
+        text = convertChineseText("充电专属"),
+        modifier = Modifier
+          .align(Alignment.TopStart)
+          .padding(BiliSpacing.Xs),
+      )
+    }
+
     BottomScrim(modifier = Modifier.align(Alignment.BottomCenter))
 
     when (mode) {
@@ -686,6 +697,38 @@ private fun VideoBadge(text: String, modifier: Modifier = Modifier) {
     )
   }
 }
+
+@Composable
+private fun ChargingBadge(text: String, modifier: Modifier = Modifier) {
+  Row(
+    modifier = modifier
+      .height(BiliSizing.VideoBadgeMinHeight)
+      .clip(RoundedCornerShape(BiliRadius.Card))
+      .background(ChargingBadgeColor)
+      .padding(horizontal = BiliSpacing.Xs),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(
+      painter = painterResource(R.drawable.ic_charging_bolt),
+      contentDescription = null,
+      tint = BiliColors.TextPrimary,
+      modifier = Modifier.size(ChargingBadgeIconSize),
+    )
+    Spacer(modifier = Modifier.width(ChargingBadgeIconGap))
+    Text(
+      text = text,
+      color = BiliColors.TextPrimary,
+      fontSize = BiliTypography.CardBadge,
+      lineHeight = BiliTypography.CardBadgeLineHeight,
+      fontWeight = FontWeight.Bold,
+      maxLines = 1,
+    )
+  }
+}
+
+private val ChargingBadgeColor = Color(0xFFFF6699)
+private val ChargingBadgeIconSize = 9.dp
+private val ChargingBadgeIconGap = 2.dp
 
 @Composable
 private fun BottomScrim(modifier: Modifier = Modifier) {

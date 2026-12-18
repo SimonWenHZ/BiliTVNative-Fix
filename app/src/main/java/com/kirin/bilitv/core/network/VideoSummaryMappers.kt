@@ -1,6 +1,7 @@
 package com.kirin.bilitv.core.network
 
 import com.kirin.bilitv.core.model.VideoSummary
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -158,19 +159,25 @@ internal object VideoSummaryMappers {
     )
   }
 
-  fun fromSpace(json: JsonObject): VideoSummary {
+  fun fromSpace(json: JsonObject, ownerMid: Long): VideoSummary {
+    val badgeTexts = (json["badges"] as? JsonArray)
+      ?.mapNotNull { element -> element.asObjectOrNull()?.string("text")?.takeIf { it.isNotBlank() } }
+      .orEmpty()
+    val chargingExclusive = badgeTexts.any { it.contains(ChargingBadgeKeyword) }
+    val cornerBadge = badgeTexts.firstOrNull { !it.contains(ChargingBadgeKeyword) }.orEmpty()
     return VideoSummary(
       bvid = json.string("bvid"),
       title = json.string("title"),
-      pic = fixPicUrl(json.string("pic")),
+      pic = fixPicUrl(json.string("cover")),
       ownerName = json.string("author"),
       ownerFace = "",
-      ownerMid = json.long("mid"),
+      ownerMid = ownerMid,
       view = BiliNumberParser.toInt(json["play"]),
-      danmaku = BiliNumberParser.toInt(json["video_review"]),
-      duration = BiliNumberParser.parseDuration(json["length"]),
-      pubdate = json.long("created"),
-      badge = filterBadge(json.string("badge")),
+      danmaku = BiliNumberParser.toInt(json["danmaku"]),
+      duration = json.int("duration"),
+      pubdate = json.long("ctime"),
+      badge = filterBadge(cornerBadge),
+      chargingExclusive = chargingExclusive,
     )
   }
 
@@ -198,4 +205,5 @@ internal object VideoSummaryMappers {
   }
 
   private val HtmlTagRegex = Regex("<[^>]*>")
+  private const val ChargingBadgeKeyword = "\u5145\u7535"
 }
