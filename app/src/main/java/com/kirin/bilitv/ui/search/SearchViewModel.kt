@@ -11,6 +11,7 @@ import com.kirin.bilitv.core.network.VideoRepository
 import com.kirin.bilitv.core.storage.SearchHistoryStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,10 @@ internal class SearchViewModel(
   private var firstPageJob: Job? = null
   private var nextPageJob: Job? = null
   private var firstPageRequestId = 0
+
+  /** 搜索结果不带充电标记，靠详情接口后台补查；已查过的 bvid 不再重复请求。 */
+  private val chargingResults = mutableMapOf<String, Boolean>()
+  private val chargingRequested = mutableSetOf<String>()
 
   init {
     viewModelScope.launch {
@@ -159,7 +164,60 @@ internal class SearchViewModel(
       }
       val latest = _viewState.value
       _viewState.value = latest.copy(resultState = nextState)
+      scheduleChargingChecks(nextState.videos)
     }
+  }
+
+  /**
+   * 搜索结果接口不带充电标记：卡片先上屏，后台按 3 路并发补查稿件详情，
+   * 命中的条目再把 chargingExclusive 回填到列表里。
+   */
+  private fun scheduleChargingChecks(videos: List<VideoSummary>) {
+    if (videos.isEmpty()) return
+
+    val pending = mutableListOf<String>()
+    for (video in videos) {
+      if (video.bvid.isBlank()) continue
+      if (video.chargingExclusive) continue
+      if (video.badge.contains(ChargingBadgeKeyword)) continue
+      when (chargingResults[video.bvid]) {
+        true -> applyChargingFlag(video.bvid)
+        false -> Unit
+        null -> if (chargingRequested.add(video.bvid)) pending.add(video.bvid)
+      }
+    }
+    if (pending.isEmpty()) return
+
+    viewModelScope.launch {
+      pending.chunked(ChargingCheckConcurrency).forEach { chunk ->
+        coroutineScope {
+          chunk.forEach { bvid ->
+            launch {
+              val charging = runCatching {
+                videoRepository.fetchChargingExclusive(bvid)
+              }.getOrNull()
+              if (charging == null) {
+                chargingRequested.remove(bvid)
+                return@launch
+              }
+              chargingResults[bvid] = charging
+              if (charging) applyChargingFlag(bvid)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private fun applyChargingFlag(bvid: String) {
+    val current = _viewState.value
+    val state = current.resultState as? SearchResultState.Success ?: return
+    if (state.videos.none { video -> video.bvid == bvid && !video.chargingExclusive }) return
+
+    val updated = state.videos.map { video ->
+      if (video.bvid == bvid) video.copy(chargingExclusive = true) else video
+    }
+    _viewState.value = current.copy(resultState = state.copy(videos = updated))
   }
 
   private fun requestSuggestions(searchText: String) {
@@ -203,8 +261,7 @@ internal class SearchViewModel(
             endReached = videos.size < PageSize,
             loadMoreError = "",
           )
-        }
-      } catch (error: CancellationException) {
+        }      } catch (error: CancellationException) {
         throw error
       } catch (error: Exception) {
         SearchResultState.Failed(error.message.orEmpty())
@@ -219,6 +276,7 @@ internal class SearchViewModel(
         return@launch
       }
       _viewState.value = latest.copy(resultState = nextState)
+      scheduleChargingChecks((nextState as? SearchResultState.Success)?.videos.orEmpty())
     }
   }
 
@@ -284,3 +342,5 @@ private fun List<VideoSummary>.appendUniqueByBvid(nextVideos: List<VideoSummary>
 private const val SearchSuggestionDebounceMs = 250L
 private const val FirstPage = 1
 private const val PageSize = 20
+private const val ChargingCheckConcurrency = 3
+private const val ChargingBadgeKeyword = "充电"

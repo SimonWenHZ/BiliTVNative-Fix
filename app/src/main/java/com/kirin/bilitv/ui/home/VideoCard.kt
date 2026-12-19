@@ -620,7 +620,14 @@ private fun VideoCover(
       )
     }
 
-    if (badge.isNotBlank()) {
+    val badgeIsCharging = video.badge.contains(ChargingBadgeKeyword)
+    val chargingLabel = when {
+      badgeIsCharging -> badge
+      video.chargingExclusive -> convertChineseText(ChargingBadgeLabel)
+      else -> ""
+    }
+
+    if (badge.isNotBlank() && !badgeIsCharging) {
       VideoBadge(
         text = badge,
         modifier = Modifier
@@ -629,9 +636,9 @@ private fun VideoCover(
       )
     }
 
-    if (video.chargingExclusive) {
+    if (chargingLabel.isNotBlank()) {
       ChargingBadge(
-        text = convertChineseText("充电专属"),
+        text = chargingLabel,
         modifier = Modifier
           .align(Alignment.TopStart)
           .padding(BiliSpacing.Xs),
@@ -729,6 +736,8 @@ private fun ChargingBadge(text: String, modifier: Modifier = Modifier) {
 private val ChargingBadgeColor = Color(0xFFFF6699)
 private val ChargingBadgeIconSize = 9.dp
 private val ChargingBadgeIconGap = 2.dp
+private const val ChargingBadgeKeyword = "充电"
+private const val ChargingBadgeLabel = "充电专属"
 
 @Composable
 private fun BottomScrim(modifier: Modifier = Modifier) {

@@ -127,6 +127,10 @@ class VideoRepository(
     return searchVideoRepository.getSearchSuggestions(keyword)
   }
 
+  suspend fun fetchChargingExclusive(bvid: String): Boolean? {
+    return searchVideoRepository.fetchChargingExclusive(bvid)
+  }
+
   suspend fun getDynamicFeed(offset: String = ""): DynamicFeedPage {
     return userFeedRepository.getDynamicFeed(offset)
   }
