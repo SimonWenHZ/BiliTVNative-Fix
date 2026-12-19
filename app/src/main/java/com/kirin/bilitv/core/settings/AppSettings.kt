@@ -45,6 +45,7 @@ data class AppSettings(
   val autoReturnHomeOnCompletion: Boolean = false,
   val showClock: Boolean = true,
   val showMiniProgressBar: Boolean = true,
+  val directPlayOnCardClick: Boolean = true,
   val autoConfirmOnFocus: Boolean = false,
   val autoRefreshOnSwitch: Boolean = false,
   val liquidGlassCardsEnabled: Boolean = false,

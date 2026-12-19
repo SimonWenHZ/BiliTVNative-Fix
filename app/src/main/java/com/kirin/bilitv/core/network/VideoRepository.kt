@@ -4,9 +4,12 @@ import com.kirin.bilitv.core.auth.WbiKeyRepository
 import com.kirin.bilitv.core.auth.WbiSigner
 import com.kirin.bilitv.core.model.FollowedUp
 import com.kirin.bilitv.core.model.HomeSection
+import com.kirin.bilitv.core.model.VideoDetail
 import com.kirin.bilitv.core.model.VideoSummary
 import com.kirin.bilitv.core.storage.SessionStore
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 
 class VideoRepository(
   private val apiClient: BiliApiClient,
@@ -57,6 +60,56 @@ class VideoRepository(
 
   suspend fun getRelatedVideos(bvid: String): List<VideoSummary> {
     return homeVideoRepository.getRelatedVideos(bvid)
+  }
+
+  /**
+   * 视频详情页：优先走 view/detail（一次拿到稿件信息、标签、相关推荐），
+   * 失败时退化为 view + archive/related 两段请求，保证详情页能打开。
+   */
+  suspend fun getVideoDetail(bvid: String): VideoDetail? {
+    if (bvid.isBlank()) return null
+    val sessData = sessionStore.sessData.first()
+
+    val detailData = runCatching {
+      apiClient.getJson(
+        url = BiliApiEndpoints.ViewDetail,
+        params = mapOf("bvid" to bvid),
+        sessData = sessData,
+      ).rootObject()
+    }.getOrNull()
+      ?.takeIf { root -> root.int("code") == 0 }
+      ?.obj("data")
+
+    val view = detailData?.obj("View")
+    val tags = (detailData?.get("Tags") as? JsonArray)
+      ?.mapNotNull { element -> (element as? JsonObject)?.string("tag_name")?.takeIf { tag -> tag.isNotBlank() } }
+      .orEmpty()
+    val relatedFromDetail = (detailData?.get("Related") as? JsonArray)
+      ?.mapNotNull { element -> element as? JsonObject }
+      ?.filter { element -> element.string("bvid").isNotBlank() }
+      ?.map(VideoSummaryMappers::fromArchive)
+      .orEmpty()
+    val fans = detailData?.obj("Card")?.long("fans")?.toInt() ?: 0
+
+    if (view != null) {
+      val related = relatedFromDetail.ifEmpty {
+        runCatching { getRelatedVideos(bvid) }.getOrDefault(emptyList())
+      }
+      return view.toVideoDetail(bvid = bvid, fans = fans, tags = tags, related = related)
+    }
+
+    val fallbackView = runCatching {
+      apiClient.getJson(
+        url = BiliApiEndpoints.View,
+        params = mapOf("bvid" to bvid),
+        sessData = sessData,
+      ).rootObject()
+    }.getOrNull()
+      ?.takeIf { root -> root.int("code") == 0 }
+      ?.obj("data")
+      ?: return null
+    val related = runCatching { getRelatedVideos(bvid) }.getOrDefault(emptyList())
+    return fallbackView.toVideoDetail(bvid = bvid, fans = 0, tags = emptyList(), related = related)
   }
 
   suspend fun getSpaceVideos(
@@ -161,4 +214,44 @@ class VideoRepository(
     const val FollowAttribute = 2
     const val MutualFollowAttribute = 6
   }
+}
+
+private fun JsonObject.toVideoDetail(
+  bvid: String,
+  fans: Int,
+  tags: List<String>,
+  related: List<VideoSummary>,
+): VideoDetail {
+  val owner = obj("owner")
+  val stat = obj("stat")
+  val desc = string("desc").replace("\r\n", "\n").trim()
+  return VideoDetail(
+    bvid = string("bvid").ifBlank { bvid },
+    aid = long("aid"),
+    title = string("title"),
+    pic = string("pic").let { pic ->
+      when {
+        pic.startsWith("//") -> "https:$pic"
+        pic.startsWith("http://") -> "https://${pic.removePrefix("http://")}"
+        else -> pic
+      }
+    },
+    desc = desc,
+    pubdate = long("pubdate"),
+    durationSeconds = int("duration"),
+    tname = string("tname"),
+    ownerMid = owner?.long("mid") ?: 0L,
+    ownerName = owner?.string("name").orEmpty(),
+    ownerFace = owner?.string("face").orEmpty(),
+    fans = fans,
+    view = stat?.int("view") ?: 0,
+    danmaku = stat?.int("danmaku") ?: 0,
+    reply = stat?.int("reply") ?: 0,
+    like = stat?.int("like") ?: 0,
+    coin = stat?.int("coin") ?: 0,
+    favorite = stat?.int("favorite") ?: 0,
+    share = stat?.int("share") ?: 0,
+    tags = tags,
+    related = related,
+  )
 }

@@ -38,6 +38,7 @@ import com.kirin.bilitv.ui.common.VideoGridSkeleton
 import com.kirin.bilitv.ui.feed.UserFeedFocusState
 import com.kirin.bilitv.ui.feed.UserFeedState
 import com.kirin.bilitv.ui.home.AdaptiveVideoGrid
+import com.kirin.bilitv.ui.home.VideoCardMenuHost
 import com.kirin.bilitv.ui.home.VideoCardMode
 import com.kirin.bilitv.ui.settings.LocalBiliPerformancePolicy
 import com.kirin.bilitv.ui.theme.BiliColors
@@ -56,6 +57,7 @@ internal fun UserSpaceScreen(
   onRestoreFocusHandled: (Int) -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  signedIn: Boolean = false,
 ) {
   val viewState by viewModel.viewState.collectAsStateWithLifecycle()
 
@@ -92,6 +94,7 @@ internal fun UserSpaceScreen(
         onLoadMore = viewModel::loadNextPage,
         onMoveLeftToNav = onMoveLeftToNav,
         onVideoSelected = onVideoSelected,
+        signedIn = signedIn,
       )
     }
   }
@@ -186,9 +189,11 @@ private fun SpaceGrid(
   onLoadMore: () -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  signedIn: Boolean = false,
 ) {
+  VideoCardMenuHost(videos = state.videos, signedIn = signedIn, onUpSelected = null) { visibleVideos, onVideoLongPress ->
   AdaptiveVideoGrid(
-    videos = state.videos,
+    videos = visibleVideos,
     cardMode = VideoCardMode.Dynamic,
     firstItemFocusRequester = firstItemFocusRequester,
     restoredFocusIndex = state.videos.resolveFocusIndex(
@@ -201,9 +206,11 @@ private fun SpaceGrid(
     onLoadMore = onLoadMore,
     onMoveLeftToNav = onMoveLeftToNav,
     onVideoSelected = onVideoSelected,
+    onVideoLongPress = onVideoLongPress,
     requestInitialFocus = true,
     keyFactory = { _, video -> video.spaceFocusKey() },
   )
+  }
 }
 
 private fun List<VideoSummary>.resolveFocusIndex(focusKey: String, fallbackIndex: Int): Int {

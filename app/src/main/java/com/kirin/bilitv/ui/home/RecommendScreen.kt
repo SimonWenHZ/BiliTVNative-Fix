@@ -88,6 +88,8 @@ internal fun RecommendScreen(
   onInitialFocusRequested: () -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  signedIn: Boolean = false,
+  onUpSelected: ((VideoSummary) -> Unit)? = null,
 ) {
   val viewState by viewModel.viewState.collectAsStateWithLifecycle()
   val sections = viewState.sections
@@ -160,33 +162,40 @@ internal fun RecommendScreen(
           },
         )
         is RecommendState.Success -> {
-          val restoredFocusIndex = currentState.videos.resolveFocusIndex(
-            focusKey = focusState.focusedVideoKey,
-            fallbackIndex = focusState.focusedVideoIndex,
-          )
-          RecommendGrid(
+          VideoCardMenuHost(
             videos = currentState.videos,
-            firstItemFocusRequester = firstItemFocusRequester,
-            selectedSectionFocusRequester = selectedSectionFocusRequester,
-            restoredFocusIndex = restoredFocusIndex,
-            restoreFocusRequestKey = restoreFocusRequestKey,
-            onRestoreFocusHandled = onRestoreFocusHandled,
-            requestInitialFocus = requestInitialFocus,
-            onInitialFocusRequested = onInitialFocusRequested,
-            onFocusedIndexChange = { index, video ->
-              focusState.focusedVideoIndex = index
-              focusState.focusedVideoKey = video.focusRestoreKey()
-            },
-            onLoadMore = {
-              viewModel.loadNextPage(activeSection)
-            },
-            onRefresh = {
-              focusState.reset()
-              viewModel.refreshActiveSection()
-            },
-            onMoveLeftToNav = onMoveLeftToNav,
-            onVideoSelected = onVideoSelected,
-          )
+            signedIn = signedIn,
+            onUpSelected = onUpSelected,
+          ) { visibleVideos, onVideoLongPress ->
+            val restoredFocusIndex = visibleVideos.resolveFocusIndex(
+              focusKey = focusState.focusedVideoKey,
+              fallbackIndex = focusState.focusedVideoIndex,
+            )
+            RecommendGrid(
+              videos = visibleVideos,
+              firstItemFocusRequester = firstItemFocusRequester,
+              selectedSectionFocusRequester = selectedSectionFocusRequester,
+              restoredFocusIndex = restoredFocusIndex,
+              restoreFocusRequestKey = restoreFocusRequestKey,
+              onRestoreFocusHandled = onRestoreFocusHandled,
+              requestInitialFocus = requestInitialFocus,
+              onInitialFocusRequested = onInitialFocusRequested,
+              onFocusedIndexChange = { index, video ->
+                focusState.focusedVideoIndex = index
+                focusState.focusedVideoKey = video.focusRestoreKey()
+              },
+              onLoadMore = {
+                viewModel.loadNextPage(activeSection)
+              },
+              onRefresh = {
+                focusState.reset()
+                viewModel.refreshActiveSection()
+              },
+              onMoveLeftToNav = onMoveLeftToNav,
+              onVideoSelected = onVideoSelected,
+              onVideoLongPress = onVideoLongPress,
+            )
+          }
         }
       }
     }
@@ -386,6 +395,7 @@ private fun RecommendGrid(
   onRefresh: () -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  onVideoLongPress: ((VideoSummary) -> Unit)? = null,
 ) {
   AdaptiveVideoGrid(
     videos = videos,
@@ -407,6 +417,7 @@ private fun RecommendGrid(
     topPadding = BiliSizing.HomeVideoGridTopPadding + BiliSizing.HomeVideoGridTopBleed,
     topBleed = BiliSizing.HomeVideoGridTopBleed,
     onVideoSelected = onVideoSelected,
+    onVideoLongPress = onVideoLongPress,
   )
 }
 

@@ -66,6 +66,7 @@ import com.kirin.bilitv.ui.common.FeedStatusScreen
 import com.kirin.bilitv.ui.common.VideoGridSkeleton
 import com.kirin.bilitv.ui.focus.BiliFocusableSurface
 import com.kirin.bilitv.ui.home.AdaptiveVideoGrid
+import com.kirin.bilitv.ui.home.VideoCardMenuHost
 import com.kirin.bilitv.ui.i18n.convertChineseText
 import com.kirin.bilitv.ui.input.InteractionMode
 import com.kirin.bilitv.ui.input.LocalInteractionMode
@@ -107,6 +108,8 @@ internal fun SearchScreen(
   onRestoreFocusHandled: (Int) -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  signedIn: Boolean = false,
+  onUpSelected: ((VideoSummary) -> Unit)? = null,
 ) {
   val viewState by viewModel.viewState.collectAsStateWithLifecycle()
   val interactionMode = LocalInteractionMode.current
@@ -182,6 +185,8 @@ internal fun SearchScreen(
           returnFocusToKeyboard = true
         },
         onVideoSelected = onVideoSelected,
+        signedIn = signedIn,
+        onUpSelected = onUpSelected,
       )
     }
   }
@@ -906,6 +911,8 @@ private fun SearchResultsView(
   onMoveLeftToNav: () -> Boolean,
   onBackToKeyboard: () -> Unit,
   onVideoSelected: (VideoSummary) -> Unit,
+  signedIn: Boolean = false,
+  onUpSelected: ((VideoSummary) -> Unit)? = null,
 ) {
   val sortFocusRequesters = remember {
     SearchSortOptions.associate { option -> option.key to FocusRequester() }
@@ -973,6 +980,8 @@ private fun SearchResultsView(
           onLoadMore = viewModel::loadNextPage,
           onMoveLeftToNav = onMoveLeftToNav,
           onBackToKeyboard = onBackToKeyboard,
+          signedIn = signedIn,
+          onUpSelected = onUpSelected,
           onVideoSelected = onVideoSelected,
         )
       }
@@ -1143,39 +1152,48 @@ private fun SearchResultGrid(
   onMoveLeftToNav: () -> Boolean,
   onBackToKeyboard: () -> Unit,
   onVideoSelected: (VideoSummary) -> Unit,
+  signedIn: Boolean = false,
+  onUpSelected: ((VideoSummary) -> Unit)? = null,
 ) {
-  LaunchedEffect(videos, focusFirstResult) {
-    if (videos.isNotEmpty() && focusFirstResult) {
-      withFrameNanos { }
-      runCatching {
-        firstResultFocusRequester.requestFocus()
-      }
-      onFirstResultFocused()
-    }
-  }
-
-  AdaptiveVideoGrid(
+  VideoCardMenuHost(
     videos = videos,
-    firstItemFocusRequester = firstResultFocusRequester,
-    restoredFocusIndex = restoredFocusIndex,
-    restoreFocusRequestKey = restoreFocusRequestKey,
-    onRestoreFocusHandled = onRestoreFocusHandled,
-    onFocusedIndexChange = onFocusedIndexChange,
-    onLoadMore = onLoadMore,
-    onRefresh = onRefresh,
-    onMoveLeftToNav = onMoveLeftToNav,
-    onMoveUpFromFirstRow = {
-      runCatching {
-        selectedSortFocusRequester.requestFocus()
-      }.isSuccess
-    },
-    onBackKey = {
-      onBackToKeyboard()
-      true
-    },
-    onVideoSelected = onVideoSelected,
-    horizontalPadding = BiliSizing.SearchVideoGridHorizontalPadding,
-  )
+    signedIn = signedIn,
+    onUpSelected = onUpSelected,
+  ) { visibleVideos, onVideoLongPress ->
+    LaunchedEffect(visibleVideos, focusFirstResult) {
+      if (visibleVideos.isNotEmpty() && focusFirstResult) {
+        withFrameNanos { }
+        runCatching {
+          firstResultFocusRequester.requestFocus()
+        }
+        onFirstResultFocused()
+      }
+    }
+
+    AdaptiveVideoGrid(
+      videos = visibleVideos,
+      firstItemFocusRequester = firstResultFocusRequester,
+      restoredFocusIndex = restoredFocusIndex,
+      restoreFocusRequestKey = restoreFocusRequestKey,
+      onRestoreFocusHandled = onRestoreFocusHandled,
+      onFocusedIndexChange = onFocusedIndexChange,
+      onLoadMore = onLoadMore,
+      onRefresh = onRefresh,
+      onMoveLeftToNav = onMoveLeftToNav,
+      onMoveUpFromFirstRow = {
+        runCatching {
+          selectedSortFocusRequester.requestFocus()
+        }.isSuccess
+      },
+      onBackKey = {
+        onBackToKeyboard()
+        true
+      },
+      onVideoSelected = onVideoSelected,
+      onVideoLongPress = onVideoLongPress,
+      horizontalPadding = BiliSizing.SearchVideoGridHorizontalPadding,
+    )
+  }
 }
 
 private fun Key.isConfirmKey(): Boolean {

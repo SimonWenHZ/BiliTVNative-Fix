@@ -66,6 +66,7 @@ fun SettingsScreen(
   onAutoReturnHomeOnCompletionChange: (Boolean) -> Unit,
   onShowClockChange: (Boolean) -> Unit,
   onShowMiniProgressBarChange: (Boolean) -> Unit,
+  onDirectPlayOnCardClickChange: (Boolean) -> Unit,
   onAutoConfirmOnFocusChange: (Boolean) -> Unit,
   onAutoRefreshOnSwitchChange: (Boolean) -> Unit,
   onHomeSectionEnabledChange: (HomeSection, Boolean) -> Unit,
@@ -95,6 +96,7 @@ fun SettingsScreen(
       SettingsItemAutoReturnHomeOnCompletion to FocusRequester(),
       SettingsItemShowClock to FocusRequester(),
       SettingsItemShowMiniProgressBar to FocusRequester(),
+      SettingsItemDirectPlayOnCardClick to FocusRequester(),
       SettingsItemAutoConfirmOnFocus to FocusRequester(),
       SettingsItemAutoRefreshOnSwitch to FocusRequester(),
       SettingsItemVisualPerformanceMode to FocusRequester(),
@@ -179,6 +181,7 @@ fun SettingsScreen(
         onAutoReturnHomeOnCompletionChange = onAutoReturnHomeOnCompletionChange,
         onShowClockChange = onShowClockChange,
         onShowMiniProgressBarChange = onShowMiniProgressBarChange,
+        onDirectPlayOnCardClickChange = onDirectPlayOnCardClickChange,
         onAutoConfirmOnFocusChange = onAutoConfirmOnFocusChange,
         onAutoRefreshOnSwitchChange = onAutoRefreshOnSwitchChange,
         onAboutSelected = {
@@ -229,6 +232,7 @@ private fun SettingsBehaviorColumn(
   onAutoReturnHomeOnCompletionChange: (Boolean) -> Unit,
   onShowClockChange: (Boolean) -> Unit,
   onShowMiniProgressBarChange: (Boolean) -> Unit,
+  onDirectPlayOnCardClickChange: (Boolean) -> Unit,
   onAutoConfirmOnFocusChange: (Boolean) -> Unit,
   onAutoRefreshOnSwitchChange: (Boolean) -> Unit,
   onAboutSelected: () -> Unit,
@@ -416,6 +420,22 @@ private fun SettingsBehaviorColumn(
           ),
         onFocused = { onSettingFocused(SettingsItemShowMiniProgressBar) },
         onCheckedChange = onShowMiniProgressBarChange,
+      )
+    }
+    item(key = "direct-play-on-card-click") {
+      SettingsToggleRow(
+        title = stringResource(R.string.settings_direct_play_on_card_click_title),
+        description = stringResource(R.string.settings_direct_play_on_card_click_description),
+        checked = settings.directPlayOnCardClick,
+        modifier = Modifier
+          .focusRequester(focusRequesters.getValue(SettingsItemDirectPlayOnCardClick))
+          .settingsBoundaryKeys(
+            itemIndex = SettingsItemDirectPlayOnCardClick,
+            onMoveSettingFocus = onMoveSettingFocus,
+            onMoveLeftToNav = onMoveLeftToNav,
+          ),
+        onFocused = { onSettingFocused(SettingsItemDirectPlayOnCardClick) },
+        onCheckedChange = onDirectPlayOnCardClickChange,
       )
     }
     item(key = "ui-header") {
@@ -615,6 +635,7 @@ private fun SettingsSectionTitle(
   )
 }
 
+// 数值必须与 LazyColumn 中的 item 顺序一一对应（scrollItemIntoComfortableView 按列表下标滚动）
 private const val SettingsItemPlaybackHeader = 0
 private const val SettingsItemPlaybackQuality = 1
 private const val SettingsItemPlaybackCodec = 2
@@ -626,15 +647,16 @@ private const val SettingsItemAutoPlayRelatedVideo = 7
 private const val SettingsItemAutoReturnHomeOnCompletion = 8
 private const val SettingsItemShowClock = 9
 private const val SettingsItemShowMiniProgressBar = 10
-private const val SettingsItemVisualPerformanceMode = 12
-private const val SettingsItemLiquidGlassCards = 13
-private const val SettingsItemHomeThemeVariant = 14
-private const val SettingsItemAutoConfirmOnFocus = 15
-private const val SettingsItemAutoRefreshOnSwitch = 16
-private const val SettingsItemClearCache = 18
-private const val SettingsItemAppLanguage = 19
+private const val SettingsItemDirectPlayOnCardClick = 11
+private const val SettingsItemVisualPerformanceMode = 13
+private const val SettingsItemLiquidGlassCards = 14
+private const val SettingsItemHomeThemeVariant = 15
+private const val SettingsItemAutoConfirmOnFocus = 16
+private const val SettingsItemAutoRefreshOnSwitch = 17
+private const val SettingsItemClearCache = 19
+private const val SettingsItemAppLanguage = 20
 private const val SettingsItemCheckUpdates = 21
-private const val SettingsItemAbout = 20
+private const val SettingsItemAbout = 22
 
 private val SettingsFocusableItems = listOf(
   SettingsItemPlaybackQuality,
@@ -647,6 +669,7 @@ private val SettingsFocusableItems = listOf(
   SettingsItemAutoReturnHomeOnCompletion,
   SettingsItemShowClock,
   SettingsItemShowMiniProgressBar,
+  SettingsItemDirectPlayOnCardClick,
   SettingsItemVisualPerformanceMode,
   SettingsItemLiquidGlassCards,
   SettingsItemHomeThemeVariant,

@@ -263,4 +263,22 @@
     <string name="update_action_cancel">取消</string>
     <string name="update_action_install">安裝</string>
     <string name="update_action_ok">確定</string>
+    <string name="video_menu_watch_later">加入稍後觀看</string>
+    <string name="video_menu_watch_later_desc">先存進列表，之後再慢慢看</string>
+    <string name="video_menu_login_required">需登入 B 站帳號</string>
+    <string name="video_menu_details">影片詳情</string>
+    <string name="video_menu_details_desc">檢視投稿資訊與數據</string>
+    <string name="video_menu_up_space">UP主主頁</string>
+    <string name="video_menu_up_space_desc">檢視這位 UP 主的影片列表</string>
+    <string name="video_menu_hide">不感興趣：目前影片</string>
+    <string name="video_menu_hide_desc">這支影片從目前列表移除</string>
+    <string name="video_menu_block_up">不感興趣：封鎖此UP</string>
+    <string name="video_menu_block_up_desc">這位 UP 主的影片都從目前列表移除</string>
+    <string name="video_detail_close">關閉</string>  <string name="video_detail_back">返回</string>
+  <string name="video_detail_fans">%1$s 粉絲</string>
+  <string name="video_detail_related_title">推薦影片</string>
+  <string name="video_detail_related_empty">暫無相關推薦</string>
+  <string name="video_detail_load_failed">詳情載入失敗</string>
+  <string name="settings_direct_play_on_card_click_title">點卡片直接播放</string>
+  <string name="settings_direct_play_on_card_click_description">開啟：點擊影片卡片直接開始播放。關閉：點擊卡片先進入影片詳情頁。</string>
 </resources>

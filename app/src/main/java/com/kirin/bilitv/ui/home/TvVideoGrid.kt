@@ -54,6 +54,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val TvGridRestoreFocusRetryCount = 8
+private const val VideoCardLongPressMs = 300L
+private const val NoSuppressedClick = -1
 
 internal class TvGridFocusRestoreTargetTracker {
   private var trackedRequestKey: Int? = null
@@ -110,6 +112,7 @@ internal fun TvVideoGrid(
   onLoadMore: () -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  onVideoLongPress: ((VideoSummary) -> Unit)? = null,
   modifier: Modifier = Modifier,
   cardMode: VideoCardMode = VideoCardMode.Standard,
   requestInitialFocus: Boolean = false,
@@ -147,6 +150,9 @@ internal fun TvVideoGrid(
   }
   var focusScrollJob by remember { mutableStateOf<Job?>(null) }
   var focusedIndex by remember { mutableIntStateOf(-1) }
+  var longPressJob by remember { mutableStateOf<Job?>(null) }
+  var suppressClickIndex by remember { mutableIntStateOf(NoSuppressedClick) }
+  val longPressHandler = onVideoLongPress
   var navigationEntryTargetIndex by remember { mutableIntStateOf(0) }
   var rowScrollActive by remember { mutableStateOf(false) }
   var rowScrollGeneration by remember { mutableIntStateOf(0) }
@@ -363,6 +369,26 @@ internal fun TvVideoGrid(
                   )
                   .focusRequester(itemFocusRequesters[index])
                   .onPreviewKeyEvent { event ->
+                    if (longPressHandler != null && event.key.isConfirmKey()) {
+                      when (event.type) {
+                        KeyEventType.KeyDown -> {
+                          if (longPressJob == null) {
+                            longPressJob = coroutineScope.launch {
+                              delay(VideoCardLongPressMs)
+                              suppressClickIndex = index
+                              longPressHandler.invoke(video)
+                            }
+                          }
+                          return@onPreviewKeyEvent false
+                        }
+                        KeyEventType.KeyUp -> {
+                          longPressJob?.cancel()
+                          longPressJob = null
+                          return@onPreviewKeyEvent false
+                        }
+                        else -> Unit
+                      }
+                    }
                     if (event.type != KeyEventType.KeyDown) {
                       return@onPreviewKeyEvent false
                     }
@@ -371,7 +397,10 @@ internal fun TvVideoGrid(
                       Key.DirectionUp,
                       Key.DirectionDown,
                       Key.DirectionLeft,
-                      Key.DirectionRight -> moveFocus(index, event.key)
+                      Key.DirectionRight -> {
+                        suppressClickIndex = NoSuppressedClick
+                        moveFocus(index, event.key)
+                      }
                       else -> false
                     }
                 },
@@ -388,7 +417,11 @@ internal fun TvVideoGrid(
                 },
                 onClick = {
                   commitFocusedItem(index)
-                  onVideoSelected(video)
+                  if (suppressClickIndex == index) {
+                    suppressClickIndex = NoSuppressedClick
+                  } else {
+                    onVideoSelected(video)
+                  }
                 },
               )
             } else {
@@ -469,4 +502,8 @@ private suspend fun LazyListState.scrollRowIntoStablePosition(
 
 private fun Int.shouldLoadMore(totalItems: Int, threshold: Int): Boolean {
   return this >= totalItems - threshold
+}
+
+private fun Key.isConfirmKey(): Boolean {
+  return this == Key.Enter || this == Key.NumPadEnter || this == Key.DirectionCenter
 }

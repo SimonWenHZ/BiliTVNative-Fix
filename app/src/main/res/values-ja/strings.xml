@@ -263,4 +263,22 @@
     <string name="update_action_cancel">キャンセル</string>
     <string name="update_action_install">インストール</string>
     <string name="update_action_ok">OK</string>
+    <string name="video_menu_watch_later">後で見るに追加</string>
+    <string name="video_menu_watch_later_desc">リストに保存して、あとでゆっくり見ます</string>
+    <string name="video_menu_login_required">Bilibili へのログインが必要です</string>
+    <string name="video_menu_details">動画の詳細</string>
+    <string name="video_menu_details_desc">投稿情報とデータを表示</string>
+    <string name="video_menu_up_space">UP主のチャンネル</string>
+    <string name="video_menu_up_space_desc">このUP主の動画一覧を見る</string>
+    <string name="video_menu_hide">興味なし：この動画</string>
+    <string name="video_menu_hide_desc">この動画を現在のリストから外します</string>
+    <string name="video_menu_block_up">興味なし：このUP主をブロック</string>
+    <string name="video_menu_block_up_desc">このUP主の動画をリストから外します</string>
+    <string name="video_detail_close">閉じる</string>  <string name="video_detail_back">戻る</string>
+  <string name="video_detail_fans">フォロワー %1$s</string>
+  <string name="video_detail_related_title">おすすめ動画</string>
+  <string name="video_detail_related_empty">関連動画はまだありません</string>
+  <string name="video_detail_load_failed">詳細の読み込みに失敗しました</string>
+  <string name="settings_direct_play_on_card_click_title">カードを押してすぐ再生</string>
+  <string name="settings_direct_play_on_card_click_description">オン：動画カードを押すとすぐに再生します。オフ：カードを押すと動画詳細ページを開きます。</string>
 </resources>

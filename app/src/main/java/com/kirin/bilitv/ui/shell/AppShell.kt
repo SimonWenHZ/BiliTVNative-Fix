@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -79,6 +81,9 @@ import com.kirin.bilitv.core.storage.UserSession
 import com.kirin.bilitv.core.update.ReleaseInfo
 import com.kirin.bilitv.core.update.UpdateChecker
 import com.kirin.bilitv.core.update.UpdateDownloader
+import com.kirin.bilitv.ui.detail.LocalVideoDetailOpener
+import com.kirin.bilitv.ui.detail.VideoDetailScreen
+import com.kirin.bilitv.ui.detail.VideoDetailViewModel
 import com.kirin.bilitv.ui.feed.DynamicFeedScreen
 import com.kirin.bilitv.ui.feed.DynamicFeedViewModel
 import com.kirin.bilitv.ui.feed.HistoryFeedScreen
@@ -245,11 +250,28 @@ fun BiliTvApp(
   val visitedDestinations = navigationState.visitedDestinations
   val accountSelected = navigationState.accountSelected
   val spaceUp = navigationState.spaceUp
+  val detailVideo = navigationState.detailVideo
+  val videoDetailViewModel: VideoDetailViewModel = viewModel(
+    factory = remember(videoRepository) {
+      VideoDetailViewModel.factory(videoRepository)
+    },
+  )
+  val detailRootRequester = remember { FocusRequester() }
+  LaunchedEffect(detailVideo?.bvid) {
+    if (detailVideo != null) {
+      repeat(12) {
+        withFrameNanos { }
+        if (runCatching { detailRootRequester.requestFocus() }.isSuccess) return@LaunchedEffect
+        delay(16)
+      }
+    }
+  }
   val spaceFocusState = remember { UserFeedFocusState() }
   val spaceFirstItemRequester = remember { FocusRequester() }
   val spaceRootRequester = remember { FocusRequester() }
 
-  LaunchedEffect(spaceUp) {
+  var spaceFocusRequestKey by remember { mutableIntStateOf(0) }
+  LaunchedEffect(spaceUp, spaceFocusRequestKey) {
     if (spaceUp != null) {
       // 骨架阶段空间页网格尚未 attach，先把焦点落在空间页根容器占位；
       // 首次进入节点绑定晚于首帧，需逐帧重试直到请求成功，避免焦点回退到侧边栏。
@@ -263,6 +285,36 @@ fun BiliTvApp(
   }
   val coroutineScope = rememberCoroutineScope()
   val shellFocusState = remember { AppShellFocusState() }
+  var detailCloseFocusPending by remember { mutableStateOf(false) }
+  // 关闭详情页后底层页面重新挂载需要几帧才能抢回焦点，期间先压住侧边栏聚焦自动确认，避免误跳搜索页。
+  LaunchedEffect(detailVideo, detailCloseFocusPending) {
+    if (detailVideo != null || !detailCloseFocusPending) return@LaunchedEffect
+    repeat(12) {
+      withFrameNanos { }
+      val focused = runCatching {
+        if (spaceUp != null) {
+          spaceRootRequester.requestFocus()
+        } else {
+          shellFocusState.requestDestinationFocus(selectedDestination)
+        }
+      }.getOrDefault(false)
+      if (focused) {
+        detailCloseFocusPending = false
+        return@LaunchedEffect
+      }
+      delay(16)
+    }
+    detailCloseFocusPending = false
+  }
+  val closeDetailPage: () -> Unit = {
+    detailCloseFocusPending = true
+    navigationViewModel.closeVideoDetail()
+    if (spaceUp != null) {
+      spaceFocusRequestKey += 1
+    } else {
+      shellFocusState.requestContentFocusRestore(selectedDestination)
+    }
+  }
   val recommendFocusState = remember { RecommendFocusState() }
   val dynamicFeedFocusState = remember { UserFeedFocusState() }
   val historyFeedFocusState = remember { UserFeedFocusState() }
@@ -472,6 +524,7 @@ fun BiliTvApp(
 	    LocalInteractionMode provides interactionMode,
     LocalHomeColors provides homeColors,
     LocalLiquidGlassBackdrop provides activeLiquidGlassBackdrop,
+    LocalVideoDetailOpener provides { video -> navigationViewModel.openVideoDetail(video) },
   ) {
     val activePlaybackRequest = playbackRequest
     var visiblePlaybackRequest by remember { mutableStateOf(activePlaybackRequest) }
@@ -588,6 +641,15 @@ fun BiliTvApp(
         }
         playerContentVisible = true
         playbackSharedTransitionActive = false
+      }
+    }
+
+    fun handleVideoCardSelected(video: VideoSummary) {
+      // 设置项：点击卡片是直接播放，还是先进视频详情页
+      if (settings.directPlayOnCardClick) {
+        startPlaybackFromCard(video)
+      } else {
+        navigationViewModel.openVideoDetail(video)
       }
     }
 
@@ -714,11 +776,14 @@ fun BiliTvApp(
 	                BackHandler(enabled = spaceUp != null) {
 	                  navigationViewModel.closeSpace()?.let { moveIntoDestination(it) }
 	                }
+	                BackHandler(enabled = detailVideo != null) {
+	                  closeDetailPage()
+	                }
 AdaptiveAppScaffold(
 	          selectedDestination = selectedDestination,
 	          accountSelected = accountSelected,
 	          userSession = userSession,
-	          autoConfirmOnFocus = autoConfirmOnFocus && !startupShellFocusPending && spaceUp == null,
+	          autoConfirmOnFocus = autoConfirmOnFocus && !startupShellFocusPending && !detailCloseFocusPending && spaceUp == null && detailVideo == null,
 	          accountFocusRequester = shellFocusState.accountFocusRequester,
 	          navFocusRequesters = shellFocusState.navFocusRequesters,
 	          contentPaddingEnabled = spaceUp != null || accountSelected || selectedDestination != AppDestination.Search,
@@ -729,8 +794,8 @@ AdaptiveAppScaffold(
 	            selectDestination(destination)
 	          },
 	          shouldAutoConfirmDestination = { destination ->
-	            // 空间页打开期间禁止侧边栏聚焦自动确认，避免焦点掉回侧边栏时误跳其他栏目。
-	            if (spaceUp != null) {
+	            // 空间页/视频详情页打开期间禁止侧边栏聚焦自动确认，避免焦点掉回侧边栏时误跳其他栏目。
+	            if (spaceUp != null || detailVideo != null || detailCloseFocusPending) {
 	              false
 	            } else {
 	              shouldAutoConfirmDestinationOnFocus(
@@ -741,15 +806,16 @@ AdaptiveAppScaffold(
 	            }
 	          },
 	          onMoveRight = { destination ->
-	            if (spaceUp != null) {
-	              runCatching { spaceFirstItemRequester.requestFocus() }.isSuccess
-	            } else {
-	              moveIntoDestination(destination)
+	            when {
+	              detailVideo != null -> false
+	              spaceUp != null -> runCatching { spaceFirstItemRequester.requestFocus() }.isSuccess
+	              else -> moveIntoDestination(destination)
 	            }
 	          },
 	          focusLockedDestination = null,
 	        ) {
 	            Box(modifier = Modifier.fillMaxSize()) {
+	              if (detailVideo == null) {
 	              if (accountSelected) {
 	                AccountScreen(
 	                  userSession = userSession,
@@ -775,7 +841,19 @@ AdaptiveAppScaffold(
                   },
                   onMoveLeftToNav = ::requestSidebarFocus,
                   onVideoSelected = { video ->
-                    startPlaybackFromCard(video)
+                    handleVideoCardSelected(video)
+                  },
+                  signedIn = userSession.isLoggedIn,
+                  onUpSelected = { video ->
+                    navigationViewModel.openSpace(
+                      up = FollowedUp(
+                        mid = video.ownerMid,
+                        uname = video.ownerName,
+                        face = video.ownerFace,
+                        sign = "",
+                      ),
+                      origin = selectedDestination,
+                    )
                   },
                 )
                 AppDestination.Search -> SearchScreen(
@@ -788,7 +866,19 @@ AdaptiveAppScaffold(
                   },
                   onMoveLeftToNav = ::requestSidebarFocus,
                   onVideoSelected = { video ->
-                    startPlaybackFromCard(video)
+                    handleVideoCardSelected(video)
+                  },
+                  signedIn = userSession.isLoggedIn,
+                  onUpSelected = { video ->
+                    navigationViewModel.openSpace(
+                      up = FollowedUp(
+                        mid = video.ownerMid,
+                        uname = video.ownerName,
+                        face = video.ownerFace,
+                        sign = "",
+                      ),
+                      origin = selectedDestination,
+                    )
                   },
                 )
                 AppDestination.History -> HistoryFeedScreen(
@@ -806,6 +896,17 @@ AdaptiveAppScaffold(
                   onVideoSelected = { video ->
                     startPlaybackFromCard(video, forceStartPosition = true)
                   },
+                  onUpSelected = { video ->
+                    navigationViewModel.openSpace(
+                      up = FollowedUp(
+                        mid = video.ownerMid,
+                        uname = video.ownerName,
+                        face = video.ownerFace,
+                        sign = "",
+                      ),
+                      origin = selectedDestination,
+                    )
+                  },
                 )
                 AppDestination.Dynamic -> DynamicFeedScreen(
                   viewModel = dynamicFeedViewModel,
@@ -820,7 +921,7 @@ AdaptiveAppScaffold(
                   },
                   onMoveLeftToNav = ::requestSidebarFocus,
                   onVideoSelected = { video ->
-                    startPlaybackFromCard(video)
+                    handleVideoCardSelected(video)
                   },
                   onUpSelected = { up ->
                     navigationViewModel.openSpace(up, origin = selectedDestination)
@@ -916,6 +1017,11 @@ AdaptiveAppScaffold(
                       appSettingsStore.setShowMiniProgressBar(enabled)
                     }
                   },
+                  onDirectPlayOnCardClickChange = { enabled ->
+                    coroutineScope.launch {
+                      appSettingsStore.setDirectPlayOnCardClick(enabled)
+                    }
+                  },
                   onAutoConfirmOnFocusChange = { enabled ->
                     coroutineScope.launch {
                       appSettingsStore.setAutoConfirmOnFocus(enabled)
@@ -934,7 +1040,8 @@ AdaptiveAppScaffold(
 	                )
 	              }
 	              }
-	              if (spaceUp != null) {
+	              }
+	              if (spaceUp != null && detailVideo == null) {
 	                Box(
 	                  modifier = Modifier.fillMaxSize()
 	                ) {
@@ -949,12 +1056,49 @@ AdaptiveAppScaffold(
 	                    focusState = spaceFocusState,
 	                    firstItemFocusRequester = spaceFirstItemRequester,
                     rootFocusRequester = spaceRootRequester,
-	                    restoreFocusRequestKey = 0,
+	                    restoreFocusRequestKey = spaceFocusRequestKey,
 	                    onRestoreFocusHandled = {},
 	                    onMoveLeftToNav = {
 	                      requestSidebarFocus()
 	                    },
-	                    onVideoSelected = { video -> startPlaybackFromCard(video) },
+	                    onVideoSelected = { video -> handleVideoCardSelected(video) },
+	                    signedIn = userSession.isLoggedIn,
+	                  )
+	                }
+	              }
+	              if (detailVideo != null) {
+	                Box(
+	                  modifier = Modifier
+	                    .fillMaxSize()
+	                    .background(BiliColors.Background)
+	                ) {
+	                  HomeAppBackground(
+	                      colors = homeColors,
+	                      refinedVisualsEnabled = performancePolicy.refinedVisualEffectsEnabled,
+	                      cinematicVisualsEnabled = performancePolicy.cinematicVisualEffectsEnabled,
+	                    )
+	                    VideoDetailScreen(
+	                    video = detailVideo,
+	                    viewModel = videoDetailViewModel,
+	                    rootFocusRequester = detailRootRequester,
+	                    onPlay = { target ->
+	                      navigationViewModel.closeVideoDetail()
+	                      startPlaybackFromCard(target)
+	                    },
+	                    onUpSelected = { target ->
+	                      if (target.ownerMid > 0L) {
+	                        navigationViewModel.closeVideoDetail()
+	                        navigationViewModel.openSpace(
+	                          FollowedUp(
+	                            mid = target.ownerMid,
+	                            uname = target.ownerName,
+	                            face = target.ownerFace,
+	                            sign = "",
+	                          ),
+	                          origin = selectedDestination,
+	                        )
+	                      }
+	                    },
 	                  )
 	                }
 	              }

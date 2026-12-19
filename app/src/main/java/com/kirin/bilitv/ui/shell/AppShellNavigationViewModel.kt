@@ -2,6 +2,7 @@ package com.kirin.bilitv.ui.shell
 
 import androidx.lifecycle.ViewModel
 import com.kirin.bilitv.core.model.FollowedUp
+import com.kirin.bilitv.core.model.VideoSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +13,7 @@ internal data class AppShellNavigationState(
   val accountSelected: Boolean = false,
   val spaceUp: FollowedUp? = null,
   val spaceOrigin: AppDestination? = null,
+  val detailVideo: VideoSummary? = null,
 )
 
 internal data class PlaybackFocusOrigin(
@@ -33,6 +35,7 @@ internal class AppShellNavigationViewModel : ViewModel() {
       accountSelected = false,
       spaceUp = null,
       spaceOrigin = null,
+      detailVideo = null,
     )
   }
 
@@ -53,6 +56,14 @@ internal class AppShellNavigationViewModel : ViewModel() {
       accountSelected = false,
     )
     return origin
+  }
+
+  fun openVideoDetail(video: VideoSummary) {
+    _state.value = _state.value.copy(detailVideo = video)
+  }
+
+  fun closeVideoDetail() {
+    _state.value = _state.value.copy(detailVideo = null)
   }
 
   fun rememberPlaybackFocusOrigin(origin: PlaybackFocusOrigin) {

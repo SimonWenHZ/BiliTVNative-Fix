@@ -68,6 +68,7 @@ class AppSettingsStore(private val context: Context) {
       autoReturnHomeOnCompletion = preferences[Keys.AutoReturnHomeOnCompletion] ?: false,
       showClock = preferences[Keys.ShowClock] ?: true,
       showMiniProgressBar = preferences[Keys.ShowMiniProgressBar] ?: true,
+      directPlayOnCardClick = preferences[Keys.DirectPlayOnCardClick] ?: true,
       autoConfirmOnFocus = autoConfirmOnFocus,
       autoRefreshOnSwitch = autoRefreshOnSwitch,
       liquidGlassCardsEnabled = liquidGlassCardsEnabled,
@@ -164,6 +165,12 @@ class AppSettingsStore(private val context: Context) {
     }
   }
 
+  suspend fun setDirectPlayOnCardClick(enabled: Boolean) {
+    context.biliDataStore.edit { preferences ->
+      preferences[Keys.DirectPlayOnCardClick] = enabled
+    }
+  }
+
   suspend fun setAutoConfirmOnFocus(enabled: Boolean) {
     context.biliDataStore.edit { preferences ->
       preferences[Keys.AutoConfirmOnFocus] = enabled
@@ -219,6 +226,7 @@ class AppSettingsStore(private val context: Context) {
     val AutoReturnHomeOnCompletion = booleanPreferencesKey("auto_return_home_on_completion")
     val ShowClock = booleanPreferencesKey("show_clock")
     val ShowMiniProgressBar = booleanPreferencesKey("show_mini_progress_bar")
+    val DirectPlayOnCardClick = booleanPreferencesKey("direct_play_on_card_click")
     val AutoConfirmOnFocus = booleanPreferencesKey("auto_confirm_on_focus")
     val AutoRefreshOnSwitch = booleanPreferencesKey("auto_refresh_on_switch")
     val LiquidGlassCardsEnabled = booleanPreferencesKey("liquid_glass_cards_enabled")

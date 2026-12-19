@@ -263,4 +263,22 @@
     <string name="update_action_cancel">Cancelar</string>
     <string name="update_action_install">Instalar</string>
     <string name="update_action_ok">Aceptar</string>
+    <string name="video_menu_watch_later">Añadir a Ver más tarde</string>
+    <string name="video_menu_watch_later_desc">Guárdalo en la lista y velo después</string>
+    <string name="video_menu_login_required">Requiere iniciar sesión en Bilibili</string>
+    <string name="video_menu_details">Detalles del vídeo</string>
+    <string name="video_menu_details_desc">Ver información y datos del vídeo</string>
+    <string name="video_menu_up_space">Canal del UP</string>
+    <string name="video_menu_up_space_desc">Ver los vídeos de este autor</string>
+    <string name="video_menu_hide">No me interesa: este vídeo</string>
+    <string name="video_menu_hide_desc">Quitar este vídeo de la lista actual</string>
+    <string name="video_menu_block_up">No me interesa: bloquear a este UP</string>
+    <string name="video_menu_block_up_desc">Quitar todos sus vídeos de la lista actual</string>
+    <string name="video_detail_close">Cerrar</string>  <string name="video_detail_back">Volver</string>
+  <string name="video_detail_fans">%1$s seguidores</string>
+  <string name="video_detail_related_title">Vídeos relacionados</string>
+  <string name="video_detail_related_empty">Aún no hay vídeos relacionados</string>
+  <string name="video_detail_load_failed">No se pudieron cargar los detalles</string>
+  <string name="settings_direct_play_on_card_click_title">Reproducir al pulsar la tarjeta</string>
+  <string name="settings_direct_play_on_card_click_description">Activado: al pulsar una tarjeta de vídeo se reproduce directamente. Desactivado: al pulsar una tarjeta se abre primero la página de detalles del vídeo.</string>
 </resources>

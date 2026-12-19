@@ -263,4 +263,22 @@
     <string name="update_action_cancel">取消</string>
     <string name="update_action_ok">确定</string>
     <string name="update_action_install">安装</string>
+    <string name="video_menu_watch_later">&#x52A0;&#x5165;&#x7A0D;&#x540E;&#x89C2;&#x770B;</string>
+    <string name="video_menu_watch_later_desc">&#x5148;&#x5B58;&#x8FDB;&#x5217;&#x8868;&#xFF0C;&#x4E4B;&#x540E;&#x518D;&#x6162;&#x6162;&#x770B;</string>
+    <string name="video_menu_login_required">&#x9700;&#x767B;&#x5F55; B &#x7AD9;&#x8D26;&#x53F7;</string>
+    <string name="video_menu_details">&#x89C6;&#x9891;&#x8BE6;&#x60C5;</string>
+    <string name="video_menu_details_desc">&#x67E5;&#x770B;&#x6295;&#x7A3F;&#x4FE1;&#x606F;&#x4E0E;&#x6570;&#x636E;</string>
+    <string name="video_menu_up_space">UP&#x4E3B;&#x4E3B;&#x9875;</string>
+    <string name="video_menu_up_space_desc">&#x67E5;&#x770B;&#x8FD9;&#x4F4D; UP &#x4E3B;&#x7684;&#x89C6;&#x9891;&#x5217;&#x8868;</string>
+    <string name="video_menu_hide">&#x4E0D;&#x611F;&#x5174;&#x8DA3;&#xFF1A;&#x5F53;&#x524D;&#x89C6;&#x9891;</string>
+    <string name="video_menu_hide_desc">&#x8FD9;&#x6761;&#x89C6;&#x9891;&#x4ECE;&#x5F53;&#x524D;&#x5217;&#x8868;&#x79FB;&#x9664;</string>
+    <string name="video_menu_block_up">&#x4E0D;&#x611F;&#x5174;&#x8DA3;&#xFF1A;&#x5C4F;&#x853D;&#x6B64;UP</string>
+    <string name="video_menu_block_up_desc">&#x8FD9;&#x4F4D; UP &#x4E3B;&#x7684;&#x89C6;&#x9891;&#x90FD;&#x4ECE;&#x5F53;&#x524D;&#x5217;&#x8868;&#x79FB;&#x9664;</string>
+    <string name="video_detail_close">&#x5173;&#x95ED;</string>  <string name="video_detail_back">返回</string>
+  <string name="video_detail_fans">%1$s 粉丝</string>
+  <string name="video_detail_related_title">推荐视频</string>
+  <string name="video_detail_related_empty">暂无相关推荐</string>
+  <string name="video_detail_load_failed">详情加载失败</string>
+  <string name="settings_direct_play_on_card_click_title">点卡片直接播放</string>
+  <string name="settings_direct_play_on_card_click_description">开启：点击视频卡片直接开始播放。关闭：点击卡片先进入视频详情页。</string>
 </resources>

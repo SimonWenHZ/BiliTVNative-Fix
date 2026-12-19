@@ -17,6 +17,7 @@ import com.kirin.bilitv.core.model.VideoSummary
 import com.kirin.bilitv.ui.common.FeedStatusScreen
 import com.kirin.bilitv.ui.common.VideoGridSkeleton
 import com.kirin.bilitv.ui.home.AdaptiveVideoGrid
+import com.kirin.bilitv.ui.home.VideoCardMenuHost
 import com.kirin.bilitv.ui.home.VideoCardMode
 
 @Stable
@@ -107,6 +108,17 @@ internal fun DynamicFeedScreen(
         true
       },
       onVideoSelected = onVideoSelected,
+      signedIn = isLoggedIn,
+      onUpSelected = { video ->
+        onUpSelected(
+          FollowedUp(
+            mid = video.ownerMid,
+            uname = video.ownerName,
+            face = video.ownerFace,
+            sign = "",
+          ),
+        )
+      },
     )
   }
 }
@@ -123,6 +135,7 @@ internal fun HistoryFeedScreen(
   onRestoreFocusHandled: (Int) -> Unit,
   onMoveLeftToNav: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  onUpSelected: ((VideoSummary) -> Unit)? = null,
 ) {
   if (!isLoggedIn) {
     FeedStatusScreen(message = stringResource(R.string.history_signed_out))
@@ -171,6 +184,8 @@ internal fun HistoryFeedScreen(
     onMoveLeftToNav = onMoveLeftToNav,
     onMoveUpFromFirstRow = { false },
     onVideoSelected = onVideoSelected,
+    signedIn = isLoggedIn,
+    onUpSelected = onUpSelected,
   )
 }
 
@@ -192,6 +207,8 @@ private fun UserFeedContent(
   onMoveLeftToNav: () -> Boolean,
   onMoveUpFromFirstRow: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  signedIn: Boolean,
+  onUpSelected: ((VideoSummary) -> Unit)?,
 ) {
   when (state) {
     UserFeedState.Loading -> VideoGridSkeleton()
@@ -201,23 +218,30 @@ private fun UserFeedContent(
       actionLabel = stringResource(R.string.action_retry),
       onAction = onRetry,
     )
-    is UserFeedState.Success -> UserFeedGrid(
+    is UserFeedState.Success -> VideoCardMenuHost(
       videos = state.videos,
-      cardMode = cardMode,
-      firstItemFocusRequester = firstItemFocusRequester,
-      restoredFocusIndex = state.videos.resolveFocusIndex(
-        focusKey = restoredFocusKey,
-        fallbackIndex = restoredFocusIndex,
-      ),
-      restoreFocusRequestKey = restoreFocusRequestKey,
-      onRestoreFocusHandled = onRestoreFocusHandled,
-      onFocusedIndexChange = onFocusedIndexChange,
-      onLoadMore = onLoadMore,
-      onRefresh = onRefresh,
-      onMoveLeftToNav = onMoveLeftToNav,
-      onMoveUpFromFirstRow = onMoveUpFromFirstRow,
-      onVideoSelected = onVideoSelected,
-    )
+      signedIn = signedIn,
+      onUpSelected = onUpSelected,
+    ) { visibleVideos, onVideoLongPress ->
+      UserFeedGrid(
+        videos = visibleVideos,
+        cardMode = cardMode,
+        firstItemFocusRequester = firstItemFocusRequester,
+        restoredFocusIndex = visibleVideos.resolveFocusIndex(
+          focusKey = restoredFocusKey,
+          fallbackIndex = restoredFocusIndex,
+        ),
+        restoreFocusRequestKey = restoreFocusRequestKey,
+        onRestoreFocusHandled = onRestoreFocusHandled,
+        onFocusedIndexChange = onFocusedIndexChange,
+        onLoadMore = onLoadMore,
+        onRefresh = onRefresh,
+        onMoveLeftToNav = onMoveLeftToNav,
+        onMoveUpFromFirstRow = onMoveUpFromFirstRow,
+        onVideoSelected = onVideoSelected,
+        onVideoLongPress = onVideoLongPress,
+      )
+    }
   }
 }
 
@@ -235,6 +259,7 @@ private fun UserFeedGrid(
   onMoveLeftToNav: () -> Boolean,
   onMoveUpFromFirstRow: () -> Boolean,
   onVideoSelected: (VideoSummary) -> Unit,
+  onVideoLongPress: ((VideoSummary) -> Unit)? = null,
 ) {
   AdaptiveVideoGrid(
     videos = videos,
@@ -249,6 +274,7 @@ private fun UserFeedGrid(
     onMoveLeftToNav = onMoveLeftToNav,
     onMoveUpFromFirstRow = onMoveUpFromFirstRow,
     onVideoSelected = onVideoSelected,
+    onVideoLongPress = onVideoLongPress,
     keyFactory = { index, video -> video.userFeedKey(index) },
   )
 }

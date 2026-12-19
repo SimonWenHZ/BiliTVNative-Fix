@@ -14,6 +14,7 @@ object BiliApiEndpoints {
   const val PgcAnimePage = "$ApiBase/pgc/page/web/v3"
   const val PgcSeason = "$ApiBase/pgc/view/web/season"
   const val View = "$ApiBase/x/web-interface/view"
+  const val ViewDetail = "$ApiBase/x/web-interface/view/detail"
   const val ArchiveRelated = "$ApiBase/x/web-interface/archive/related"
   const val SpaceArcSearch = "$ApiBase/x/space/wbi/arc/search"
   const val SpaceArchiveApp = "$AppBase/x/v2/space/archive"

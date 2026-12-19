@@ -263,4 +263,22 @@
     <string name="update_action_cancel">취소</string>
     <string name="update_action_install">설치</string>
     <string name="update_action_ok">확인</string>
+    <string name="video_menu_watch_later">나중에 볼 동영상에 추가</string>
+    <string name="video_menu_watch_later_desc">목록에 저장하고 나중에 봅니다</string>
+    <string name="video_menu_login_required">Bilibili 로그인이 필요합니다</string>
+    <string name="video_menu_details">동영상 상세</string>
+    <string name="video_menu_details_desc">업로드 정보와 데이터 보기</string>
+    <string name="video_menu_up_space">UP주 채널</string>
+    <string name="video_menu_up_space_desc">이 UP주의 동영상 목록 보기</string>
+    <string name="video_menu_hide">관심 없음: 이 동영상</string>
+    <string name="video_menu_hide_desc">이 동영상을 현재 목록에서 제거합니다</string>
+    <string name="video_menu_block_up">관심 없음: 이 UP주 차단</string>
+    <string name="video_menu_block_up_desc">이 UP주의 동영상을 목록에서 모두 제거합니다</string>
+    <string name="video_detail_close">닫기</string>  <string name="video_detail_back">뒤로</string>
+  <string name="video_detail_fans">팔로워 %1$s</string>
+  <string name="video_detail_related_title">추천 영상</string>
+  <string name="video_detail_related_empty">관련 영상이 없습니다</string>
+  <string name="video_detail_load_failed">상세 정보를 불러오지 못했습니다</string>
+  <string name="settings_direct_play_on_card_click_title">카드 클릭 시 바로 재생</string>
+  <string name="settings_direct_play_on_card_click_description">켜짐: 동영상 카드를 누르면 바로 재생합니다. 꺼짐: 카드를 누르면 동영상 상세 페이지가 열립니다.</string>
 </resources>
