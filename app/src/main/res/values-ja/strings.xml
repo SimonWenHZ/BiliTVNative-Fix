@@ -268,7 +268,7 @@
     <string name="video_menu_login_required">Bilibili へのログインが必要です</string>
     <string name="video_menu_details">動画の詳細</string>
     <string name="video_menu_details_desc">投稿情報とデータを表示</string>
-    <string name="video_menu_up_space">UP主のチャンネル</string>
+    <string name="video_menu_up_space">個人スペース</string>
     <string name="video_menu_up_space_desc">このUP主の動画一覧を見る</string>
     <string name="video_menu_hide">興味なし：この動画</string>
     <string name="video_menu_hide_desc">この動画を現在のリストから外します</string>

@@ -268,7 +268,7 @@
     <string name="video_menu_login_required">Bilibili 로그인이 필요합니다</string>
     <string name="video_menu_details">동영상 상세</string>
     <string name="video_menu_details_desc">업로드 정보와 데이터 보기</string>
-    <string name="video_menu_up_space">UP주 채널</string>
+    <string name="video_menu_up_space">개인 공간</string>
     <string name="video_menu_up_space_desc">이 UP주의 동영상 목록 보기</string>
     <string name="video_menu_hide">관심 없음: 이 동영상</string>
     <string name="video_menu_hide_desc">이 동영상을 현재 목록에서 제거합니다</string>

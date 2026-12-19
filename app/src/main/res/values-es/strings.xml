@@ -268,7 +268,7 @@
     <string name="video_menu_login_required">Requiere iniciar sesión en Bilibili</string>
     <string name="video_menu_details">Detalles del vídeo</string>
     <string name="video_menu_details_desc">Ver información y datos del vídeo</string>
-    <string name="video_menu_up_space">Canal del UP</string>
+    <string name="video_menu_up_space">Espacio personal</string>
     <string name="video_menu_up_space_desc">Ver los vídeos de este autor</string>
     <string name="video_menu_hide">No me interesa: este vídeo</string>
     <string name="video_menu_hide_desc">Quitar este vídeo de la lista actual</string>

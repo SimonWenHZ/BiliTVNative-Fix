@@ -268,7 +268,7 @@
     <string name="video_menu_login_required">Sign in to Bilibili required</string>
     <string name="video_menu_details">Video details</string>
     <string name="video_menu_details_desc">See upload info and numbers</string>
-    <string name="video_menu_up_space">Uploader channel</string>
+    <string name="video_menu_up_space">Personal space</string>
     <string name="video_menu_up_space_desc">Browse videos from this uploader</string>
     <string name="video_menu_hide">Not interested: this video</string>
     <string name="video_menu_hide_desc">Remove this video from the current list</string>

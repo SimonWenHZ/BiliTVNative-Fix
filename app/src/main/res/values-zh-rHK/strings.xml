@@ -268,7 +268,7 @@
     <string name="video_menu_login_required">需登入 B 站帳號</string>
     <string name="video_menu_details">影片詳情</string>
     <string name="video_menu_details_desc">檢視投稿資訊與數據</string>
-    <string name="video_menu_up_space">UP主主頁</string>
+    <string name="video_menu_up_space">個人空間</string>
     <string name="video_menu_up_space_desc">檢視這位 UP 主的影片列表</string>
     <string name="video_menu_hide">不感興趣：目前影片</string>
     <string name="video_menu_hide_desc">這支影片從目前列表移除</string>
