@@ -62,10 +62,9 @@ class PlaybackRepository(
       codecCapability.supports(codecPreference) -> codecPreference
       else -> PlaybackCodecPreference.Auto
     }
-    val fnval = buildFnval(
-      codecPreference = effectiveCodecPreference,
-      codecCapability = codecCapability,
-    )
+    // 与 MyTVB VideoPlayerStreamResolver 对齐：DASH + HEVC + AV1 全套档位固定拉全，
+    // 具体用哪条轨由本地选流决定（见 parsePlaybackInfo）。
+    val fnval = FnvalDashAll
     val requestedQualityId = request.preferredQualityId ?: qualityPreference.requestedQualityId
     Log.i(
       PlaybackLogTag,
@@ -635,10 +634,8 @@ class PlaybackRepository(
     return if (backups > 0) "$primary(+${backups})" else primary
   }
 
-  private fun buildFnval(codecPreference: PlaybackCodecPreference, codecCapability: CodecCapability): Int = FnvalDashAll
-
   private companion object {
-    // 与 MyTVB VideoPlayerStreamResolver.buildFnval 对齐：DASH + HEVC + AV1 全套档位
+    // DASH + HEVC + AV1 + 全部画质档位的 fnval
     const val FnvalDashAll = 4048
     const val PlaybackLogTag = "BiliTVNative:Playback"
   }
