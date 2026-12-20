@@ -18,6 +18,7 @@ import kotlinx.serialization.json.contentOrNull
  * @param releaseNotes release 正文（body 字段）
  * @param apkUrl APK 资产下载地址；无 `.apk` 资产时为 null
  * @param versionCode 从 release 正文/资产名解析出的 versionCode，解析不到为 null
+ * @param isStable 是否正式版；测试版（prerelease、draft、tag/标题带 beta/alpha/rc 等）为 false，不参与更新提示
  */
 data class ReleaseInfo(
   val tagName: String,
@@ -26,6 +27,7 @@ data class ReleaseInfo(
   val releaseNotes: String,
   val apkUrl: String?,
   val versionCode: Int?,
+  val isStable: Boolean,
 )
 
 private val updateJson = Json {
@@ -35,6 +37,12 @@ private val updateJson = Json {
 }
 
 private val versionCodeRegex = Regex("""versionCode[:=\s]+(\d+)""", RegexOption.IGNORE_CASE)
+
+/** 测试版标识：beta / alpha / rc / preview / pre / dev / snapshot / nightly，可后跟数字或点号。 */
+private val testChannelRegex = Regex(
+  """(?:^|[^a-z0-9])(?:beta|alpha|preview|pre|rc|dev|snapshot|nightly)[.\-_]?\d*""",
+  RegexOption.IGNORE_CASE,
+)
 
 internal fun parseReleaseInfo(raw: String, supportedAbis: List<String>): ReleaseInfo? = runCatching {
   parseReleaseInfo(updateJson.parseToJsonElement(raw), supportedAbis)
@@ -53,6 +61,12 @@ internal fun parseReleaseInfo(element: JsonElement, supportedAbis: List<String>)
 
   val versionCode = extractVersionCode(releaseNotes, apkUrl)
 
+  // 正式版判定：GitHub 标记为 prerelease / draft，或 tag、标题里带 beta/alpha/rc 等字样，都算测试版。
+  val isStable = !obj.boolean("prerelease") &&
+    !obj.boolean("draft") &&
+    !testChannelRegex.containsMatchIn(tagName) &&
+    !testChannelRegex.containsMatchIn(releaseName)
+
   return ReleaseInfo(
     tagName = tagName,
     versionName = versionName,
@@ -60,6 +74,7 @@ internal fun parseReleaseInfo(element: JsonElement, supportedAbis: List<String>)
     releaseNotes = releaseNotes,
     apkUrl = apkUrl,
     versionCode = versionCode,
+    isStable = isStable,
   )
 }
 
@@ -97,6 +112,9 @@ private fun JsonObject.assets(): List<JsonObject> {
 
 private fun JsonObject.string(name: String): String =
   this[name]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+private fun JsonObject.boolean(name: String): Boolean =
+  this[name]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
 
 private fun extractVersionCode(notes: String, apkUrl: String?): Int? {
   versionCodeRegex.find(notes)?.let { match ->

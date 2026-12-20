@@ -48,6 +48,8 @@ class UpdateChecker(
         val body = response.body?.string().orEmpty()
         if (!response.isSuccessful) return@withContext Result.Unavailable
         val release = parseReleaseInfo(body, Build.SUPPORTED_ABIS.toList()) ?: return@withContext Result.Unavailable
+        // 只用正式版做更新提示：测试版（prerelease/draft/beta 等）即使版本号更高也忽略。
+        if (!release.isStable) return@withContext Result.UpToDate
         if (isNewer(release, currentVersionCode, currentVersionName)) {
           Result.Available(release)
         } else {
