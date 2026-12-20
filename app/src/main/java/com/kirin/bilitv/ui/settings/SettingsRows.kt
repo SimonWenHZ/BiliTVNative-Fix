@@ -195,8 +195,11 @@ internal fun SettingsToggleRow(
 internal fun CodecCapability.playbackCodecOptions(): List<PlaybackCodecPreference> {
   return buildList {
     add(PlaybackCodecPreference.Auto)
+    // 与自动模式的优选序一致：H.265 → H.264 → AV1，仅列出本机能硬解的编码。
+    // AV1 固定排在最后并标为实验项：MT5895 的 AV1 硬解余量小，4K60 容易掉帧。
     if (supportsH265) add(PlaybackCodecPreference.H265)
     if (supportsH264) add(PlaybackCodecPreference.H264)
+    if (supportsAv1) add(PlaybackCodecPreference.Av1)
   }
 }
 

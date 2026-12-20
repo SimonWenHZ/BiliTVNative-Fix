@@ -10,10 +10,14 @@ data class CodecCapability(
   val supportsH264: Boolean,
   val supportsH265: Boolean,
   val supportsAv1: Boolean,
+  /** 是否有 video/dolby-vision 硬件解码器（杜比视界轨能否交给硬解）。 */
+  val supportsDolbyVision: Boolean = false,
   /** mime -> 硬件解码器并集最大宽（0 表示未声明/不限）。 */
   val maxWidthByMime: Map<String, Int> = emptyMap(),
   /** mime -> 硬件解码器并集最大高（0 表示未声明/不限）。 */
   val maxHeightByMime: Map<String, Int> = emptyMap(),
+  /** mime -> 该 mime 各硬件解码器声明的 VideoCapabilities，用于真实尺寸+帧率判定。 */
+  val videoCapabilitiesByMime: Map<String, List<MediaCodecInfo.VideoCapabilities>> = emptyMap(),
 ) {
   fun supports(preference: PlaybackCodecPreference): Boolean {
     return when (preference) {
@@ -25,15 +29,33 @@ data class CodecCapability(
   }
 
   /**
-   * 判断给定分辨率是否落在该 mime 硬件解码器的能力范围内。
-   * 读不到能力表、或宽高未声明上限（0）时不过滤，交由运行时降级兜底。
+   * 判断该 mime 的硬件解码器能否解这个尺寸（带帧率判定）。
+   *
+   * 只看 `supportedWidths/Heights.upper` 不够：MTK 的 AV1 解码器在能力表里报得很宽，
+   * 实际 8K 会直接 `VDEC_DEC_DECODE_HD_NOT_SUPPORT`（实测 7680x4320 起播即崩），
+   * 所以这里用 `areSizeAndRateSupported` 逐条问解码器，问不到能力表才放行。
    */
-  fun isResolutionSupported(mime: String, width: Int, height: Int): Boolean {
+  fun isResolutionSupported(
+    mime: String,
+    width: Int,
+    height: Int,
+    frameRate: Float = 0f,
+  ): Boolean {
     if (width <= 0 || height <= 0) return true
-    val maxW = maxWidthByMime[mime] ?: return true
-    val maxH = maxHeightByMime[mime] ?: return true
-    if (maxW == 0 || maxH == 0) return true
-    return width <= maxW && height <= maxH
+    val capsList = videoCapabilitiesByMime[mime].orEmpty()
+    if (capsList.isEmpty()) {
+      val maxW = maxWidthByMime[mime] ?: return true
+      val maxH = maxHeightByMime[mime] ?: return true
+      if (maxW == 0 || maxH == 0) return true
+      return width <= maxW && height <= maxH
+    }
+    val fps = frameRate.takeIf { it > 0f } ?: 30f
+    fun sizeOk(candidateFps: Double): Boolean = capsList.any { caps ->
+      runCatching { caps.areSizeAndRateSupported(width, height, candidateFps) }.getOrDefault(false)
+    }
+    if (sizeOk(fps.toDouble())) return true
+    // 帧率判定失败时退一档问 30fps：60fps 轨在 30fps 档上可解（掉帧），但 8K 尺寸仍然为 false。
+    return fps > 30f && sizeOk(30.0)
   }
 }
 
@@ -42,6 +64,7 @@ class CodecCapabilityProbe {
     val codecInfos = decoderCodecInfos()
     val mimeMaxW = mutableMapOf<String, Int>()
     val mimeMaxH = mutableMapOf<String, Int>()
+    val videoCapsByMime = mutableMapOf<String, MutableList<MediaCodecInfo.VideoCapabilities>>()
     val mimes = mutableSetOf<String>()
     val detail = mutableListOf<String>()
 
@@ -50,8 +73,12 @@ class CodecCapabilityProbe {
         val mime = type.lowercase(Locale.US)
         val caps = runCatching { info.getCapabilitiesForType(type) }.getOrNull() ?: continue
         mimes.add(mime)
-        val w = capsIntField(caps, "maxWidth").coerceAtLeast(0)
-        val h = capsIntField(caps, "maxHeight").coerceAtLeast(0)
+        val video = runCatching { caps.videoCapabilities }.getOrNull()
+        val w = video?.supportedWidths?.upper ?: 0
+        val h = video?.supportedHeights?.upper ?: 0
+        if (video != null) {
+          videoCapsByMime.getOrPut(mime) { mutableListOf() }.add(video)
+        }
         mimeMaxW[mime] = maxOf(mimeMaxW[mime] ?: 0, w)
         mimeMaxH[mime] = maxOf(mimeMaxH[mime] ?: 0, h)
         val levels = capsProfileLevelCount(caps)
@@ -64,8 +91,10 @@ class CodecCapabilityProbe {
       supportsH264 = "video/avc" in mimes,
       supportsH265 = "video/hevc" in mimes,
       supportsAv1 = "video/av01" in mimes,
+      supportsDolbyVision = "video/dolby-vision" in mimes,
       maxWidthByMime = mimeMaxW,
       maxHeightByMime = mimeMaxH,
+      videoCapabilitiesByMime = videoCapsByMime,
     )
     Log.i(
       LogTag,
@@ -106,11 +135,6 @@ class CodecCapabilityProbe {
       !codecName.contains(".sw.")
   }
 
-  private fun capsIntField(caps: MediaCodecInfo.CodecCapabilities, name: String): Int =
-    runCatching {
-      MediaCodecInfo.CodecCapabilities::class.java.getField(name).getInt(caps)
-    }.getOrDefault(0)
-
   private fun capsProfileLevelCount(caps: MediaCodecInfo.CodecCapabilities): Int =
     capsProfileLevels(caps).size
 
@@ -129,3 +153,4 @@ class CodecCapabilityProbe {
     const val LogTag = "BiliTVNative:Codec"
   }
 }
+

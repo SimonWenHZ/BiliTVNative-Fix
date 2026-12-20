@@ -62,7 +62,7 @@
     <string name="settings_playback_quality_720">720P</string>
     <string name="settings_playback_quality_480">480P</string>
     <string name="settings_playback_codec_title">Códec</string>
-    <string name="settings_playback_codec_description">Automático prefiere H.265 &gt; H.264; las opciones manuales solo muestran los códecs compatibles con este dispositivo.</string>
+    <string name="settings_playback_codec_description">Automático prefiere AV1 &gt; H.265 &gt; H.264, bajando según el soporte del dispositivo; las opciones manuales solo muestran códecs compatibles.</string>
     <string name="settings_playback_codec_auto">Automático</string>
     <string name="settings_playback_codec_h264">H.264</string>
     <string name="settings_playback_codec_h265">H.265</string>

@@ -35,7 +35,7 @@ data class AppSettings(
   val homeThemeVariant: HomeThemeVariant = HomeThemeVariant.Pink,
   val appLanguage: AppLanguage = AppLanguage.System,
   val playbackQualityPreference: PlaybackQualityPreference = PlaybackQualityPreference.Highest,
-  val playbackCodecPreference: PlaybackCodecPreference = PlaybackCodecPreference.H265,
+  val playbackCodecPreference: PlaybackCodecPreference = PlaybackCodecPreference.Auto,
   val seekPreviewSpritesEnabled: Boolean = true,
   val airJumpAssistantEnabled: Boolean = true,
   val airJumpServerUrl: String = "",

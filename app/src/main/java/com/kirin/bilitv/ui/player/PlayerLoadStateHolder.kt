@@ -56,8 +56,11 @@ internal class PlayerLoadStateHolder(
   private var codecFallbackStep = -1
   private var fallbackStartPositionMs = 0L
 
-  /** 编码失败回退链：首选 H.265，解不了再退 H.264。 */
-  private val codecFallbackChain = listOf(PlaybackCodecPreference.H264)
+  /** 编码失败回退链：自动模式按 AV1 → H.265 → H.264 往下退。 */
+  private val codecFallbackChain = listOf(
+    PlaybackCodecPreference.H265,
+    PlaybackCodecPreference.H264,
+  )
 
   /** 解码失败逐级降清晰度：最近一次可用清晰度列表，以及已降级的档位数。 */
   private var lastQualities: List<PlaybackQuality> = emptyList()
@@ -77,25 +80,44 @@ internal class PlayerLoadStateHolder(
   }
 
   /**
-   * 源/解码错误时沿编码链回退：H.265 解不了退 H.264。
+   * 源/解码错误时沿编码链回退：AV1 解不了退 H.265，再退 H.264。
    * 自动模式才回退；返回 true 表示已安排回退并重试。
+   *
+   * [failedCodecs] 传刚失败那条轨的 codecs 串（如 `av01.0.00M.10...`），用来跳过"当前就在
+   * 这个编码上失败"的一级，避免原地重试同一编码浪费一次重载。
    */
   fun requestCodecFallback(
     currentPositionMs: Long,
     requestedPreference: PlaybackCodecPreference,
+    failedCodecs: String? = null,
   ): Boolean {
     // 显式锁定的编码不自动切换。
     if (requestedPreference != PlaybackCodecPreference.Auto) return false
-    val nextStep = codecFallbackStep + 1
-    if (nextStep >= codecFallbackChain.size) return false
-    forcedCodec = codecFallbackChain[nextStep]
-    codecFallbackStep = nextStep
-    fallbackStartPositionMs = currentPositionMs.coerceAtLeast(0L)
-    viewState = viewState.copy(
-      screenState = PlayerScreenState.Loading,
-      retryToken = viewState.retryToken + 1L,
-    )
-    return true
+    while (true) {
+      val nextStep = codecFallbackStep + 1
+      if (nextStep >= codecFallbackChain.size) return false
+      codecFallbackStep = nextStep
+      val candidate = codecFallbackChain[nextStep]
+      if (candidate.matchesCodecs(failedCodecs)) continue
+      forcedCodec = candidate
+      fallbackStartPositionMs = currentPositionMs.coerceAtLeast(0L)
+      viewState = viewState.copy(
+        screenState = PlayerScreenState.Loading,
+        retryToken = viewState.retryToken + 1L,
+      )
+      return true
+    }
+  }
+
+  private fun PlaybackCodecPreference.matchesCodecs(codecs: String?): Boolean {
+    val text = codecs?.lowercase().orEmpty()
+    if (text.isBlank()) return false
+    return when (this) {
+      PlaybackCodecPreference.Av1 -> text.contains("av01")
+      PlaybackCodecPreference.H265 -> text.contains("hev") || text.contains("hvc")
+      PlaybackCodecPreference.H264 -> text.contains("avc")
+      PlaybackCodecPreference.Auto -> false
+    }
   }
 
   /**

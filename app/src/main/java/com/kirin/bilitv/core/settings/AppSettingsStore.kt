@@ -58,7 +58,7 @@ class AppSettingsStore(private val context: Context) {
       homeThemeVariant = HomeThemeVariant.fromKey(preferences[Keys.HomeThemeVariant]),
       appLanguage = appLanguage,
       playbackQualityPreference = PlaybackQualityPreference.fromKey(preferences[Keys.PlaybackQualityPreference]),
-      playbackCodecPreference = preferences[Keys.PlaybackCodecPreference]?.let(PlaybackCodecPreference::fromKey) ?: PlaybackCodecPreference.H265,
+      playbackCodecPreference = preferences[Keys.PlaybackCodecPreference]?.let(PlaybackCodecPreference::fromKey) ?: PlaybackCodecPreference.Auto,
       seekPreviewSpritesEnabled = preferences[Keys.SeekPreviewSpritesEnabled] ?: true,
       airJumpAssistantEnabled = preferences[Keys.AirJumpAssistantEnabled] ?: true,
       airJumpServerUrl = preferences[Keys.AirJumpServerUrl].orEmpty(),

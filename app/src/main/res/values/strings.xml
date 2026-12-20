@@ -62,7 +62,7 @@
     <string name="settings_playback_quality_720">720P</string>
     <string name="settings_playback_quality_480">480P</string>
     <string name="settings_playback_codec_title">&#x89E3;&#x7801;&#x5668;</string>
-    <string name="settings_playback_codec_description">&#x81EA;&#x52A8;&#x4F18;&#x5148; H.265 &gt; H.264&#xFF0C;&#x624B;&#x52A8;&#x9009;&#x9879;&#x53EA;&#x663E;&#x793A;&#x5F53;&#x524D;&#x8BBE;&#x5907;&#x652F;&#x6301;&#x7684;&#x7F16;&#x7801;&#x3002;</string>
+    <string name="settings_playback_codec_description">自动优先 AV1 &gt; H.265 &gt; H.264，逐级按硬解能力下降；手动只显示设备支持的编码。</string>
     <string name="settings_playback_codec_auto">&#x81EA;&#x52A8;</string>
     <string name="settings_playback_codec_h264">H.264</string>
     <string name="settings_playback_codec_h265">H.265</string>

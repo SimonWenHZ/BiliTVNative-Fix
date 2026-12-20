@@ -331,10 +331,22 @@ class PlaybackRepository(
     codecCapability: CodecCapability,
   ): PlaybackInfo {
     val dash = data.obj("dash")
-    val videoTracks = (dash?.get("video") as? JsonArray)
+    logDashInventory(dash)
+    val mainVideoTracks = (dash?.get("video") as? JsonArray)
       ?.mapNotNull { it.asObjectOrNull()?.toPlaybackTrack() }
       .orEmpty()
       .filter { track -> track.baseUrl.isNotBlank() }
+    // 杜比世界正片轨挂在 dash.dolby.video 下（codecs=dvh1.xx，实为 HEVC 容器 DV），
+    // B 站的 dash.video 只给到 HDR/SDR 档；不并进来就永远选不到 126 档。
+    val dolbyVideoTracks = (dash?.get("dolby")?.asObjectOrNull()?.get("video") as? JsonArray)
+      ?.mapNotNull { it.asObjectOrNull()?.toPlaybackTrack() }
+      .orEmpty()
+      .filter { track -> track.baseUrl.isNotBlank() }
+    val videoTracks = (mainVideoTracks + dolbyVideoTracks)
+      .distinctBy { track -> "${track.id}|${track.codecs}|${track.width}x${track.height}" }
+    if (dolbyVideoTracks.isNotEmpty()) {
+      Log.i(PlaybackLogTag, "dolby video tracks merged=${dolbyVideoTracks.size}")
+    }
     val audioTracks = (dash?.get("audio") as? JsonArray)
       ?.mapNotNull { it.asObjectOrNull()?.toPlaybackTrack() }
       .orEmpty()
@@ -343,40 +355,59 @@ class PlaybackRepository(
     val selectedQuality = qualities.firstOrNull { quality -> quality.id == data.int("quality") }
       ?: qualities.firstOrNull()
       ?: PlaybackQuality(id = data.int("quality"), description = data.int("quality").toString())
-    val acceptedVideoTracks = videoTracks.filter { track ->
+    // 硬解分辨率上限过滤：8K 轨在只到 4K 的解码器上必然解不了，提前剔掉，
+    // 否则会先挑 8K、解码失败后再逐级回退（实测 8K AV1 → 8K HEVC → 4K AVC 连崩两次）。
+    val videoTracksWithinCapability = videoTracks.filter { track ->
+      codecCapability.isResolutionSupported(track.mimeType, track.width, track.height, track.frameRate)
+    }.ifEmpty { videoTracks }
+    if (videoTracksWithinCapability.size != videoTracks.size) {
+      Log.i(
+        PlaybackLogTag,
+        "capability filter: " + videoTracks.size + " -> " + videoTracksWithinCapability.size +
+          " 剔除超限 " + videoTracks.filterNot { it in videoTracksWithinCapability }
+            .joinToString { "${it.id}:${it.width}x${it.height}:${it.codecLabel()}" },
+      )
+    }
+    val acceptedVideoTracks = videoTracksWithinCapability.filter { track ->
       track.isPlayable(codecPreference = codecPreference, capability = codecCapability)
     }.ifEmpty {
-      videoTracks.filter { track -> track.isPlayable(codecPreference = PlaybackCodecPreference.Auto, capability = codecCapability) }
+      videoTracksWithinCapability.filter { track -> track.isPlayable(codecPreference = PlaybackCodecPreference.Auto, capability = codecCapability) }
     }.ifEmpty {
-      videoTracks
+      videoTracksWithinCapability
     }
-    // media3 的 DASH 选择器不会遵循我们清单里 Representation 的排序，会自行挑一个它认为
-    // 可解的编码。这里在构建清单前就把编码收敛到我们选定的单一编码：自动模式优先 H.265，
-    // 其次 H.264，不主动选用 AV1；显式偏好则锁定该编码。
-    val targetOrder = when (codecPreference) {
-      PlaybackCodecPreference.H264 -> listOf(ConcreteCodec.H264)
-      PlaybackCodecPreference.H265 -> listOf(ConcreteCodec.H265)
-      PlaybackCodecPreference.Av1 -> listOf(ConcreteCodec.Av1)
-      PlaybackCodecPreference.Auto -> listOf(ConcreteCodec.H265, ConcreteCodec.H264)
-    }
-    val codecGroups = acceptedVideoTracks.groupBy { it.concreteCodec() }
-    val targetCodec = targetOrder.firstNotNullOfOrNull { codec ->
-      codecGroups[codec]?.firstOrNull()?.let { codec }
-    }
-    val codecTracks = targetCodec?.let { codecGroups[it].orEmpty() }.orEmpty()
-    val baseTracks = codecTracks.ifEmpty { acceptedVideoTracks }
-    // 首选档位排最前，其余档位作为后备降序保留：不裁剪掉其它档位，否则解码降级时
-    // 拿不到下一档可选轨道，只能在同一条不可解流上重复重试。
-    val preferredTracks = baseTracks.filter { it.id == selectedQuality.id }
-    val restTracks = baseTracks
-      .filter { it.id != selectedQuality.id }
-      .sortedWith(videoTrackComparator(codecPreference))
-    val selectedQualityTracks = preferredTracks + restTracks
+    // media3 会自己挑一条它能解的轨，所以这里先把顺序定死：它取第一条。
+    // 口径（2026-12-20 晚）：
+    // ① 请求档位（用户手选的画质）对应的轨排最前，保证手动选档真的生效；
+    // ② 其余按动态范围分级——杜比视界 → HDR → SDR；
+    // ③ 同档内按编码偏好 AV1 → H.265 → H.264，再按分辨率/码率降序。
+    // 候选必须已过硬件能力闸门（尺寸×帧率；DV 轨还需要 video/dolby-vision 硬解）。
+    val candidates = acceptedVideoTracks
+      .filter { track -> !track.isDolbyVision || codecCapability.supportsDolbyVision }
+      .ifEmpty { acceptedVideoTracks }
     Log.i(
       PlaybackLogTag,
-      "playurl qn requested=$requestedQualityId returned=${selectedQuality.id} target=$targetCodec tracks=" +
-        selectedQualityTracks.joinToString { track ->
-          "${track.id}:${track.width}x${track.height}:${track.codecLabel()}:${track.hostLabel()}"
+      "playurl qn requested=$requestedQualityId dataQuality=${data.int("quality")} " +
+        "qualities=" + qualities.joinToString { "${it.id}:${it.description}" },
+    )
+    val requestedTracks = candidates.filter { track -> track.id == requestedQualityId }
+    val otherTracks = candidates.filter { track -> track.id != requestedQualityId }
+    val selectedQualityTracks = if (requestedTracks.isEmpty()) {
+      candidates.sortedWith(videoTrackComparator())
+    } else {
+      requestedTracks.sortedWith(videoTrackComparator()) + otherTracks.sortedWith(videoTrackComparator())
+    }
+    val leadTrack = selectedQualityTracks.firstOrNull()
+    // 界面上的档位要反映真正在播的那条轨（服务端 return 的最高档常被能力闸门剔掉，
+    // 之前就出现过实际播 4K AV1、界面却写"超高清 8K(AV1)"）。
+    val effectiveQuality = leadTrack?.let { first ->
+      qualities.firstOrNull { quality -> quality.id == first.id }
+    } ?: selectedQuality
+    Log.i(
+      PlaybackLogTag,
+      "playurl selected=" + (leadTrack?.let { "${it.id}:${it.width}x${it.height}:${it.codecLabel()}:dr=${it.dynamicRangeTier()}" } ?: "-") +
+        " target=" + (leadTrack?.codecLabel() ?: "-") +
+        " tracks=" + selectedQualityTracks.joinToString { track ->
+          "${track.id}:${track.width}x${track.height}:${track.codecLabel()}:${track.frameRate}@${track.hostLabel()}"
         },
     )
 
@@ -386,11 +417,52 @@ class PlaybackRepository(
       title = request.title,
       durationMs = (dash?.long("duration") ?: 0L) * 1000L,
       qualities = qualities,
-      selectedQuality = selectedQuality,
+      selectedQuality = effectiveQuality,
       videoTracks = selectedQualityTracks,
-      audioTracks = audioTracks.sortedByDescending(PlaybackTrack::bandwidth),
+      audioTracks = audioTracks
+        // 4K 稿件常带 FLAC / E-AC3 高码率音轨，电视上多数只能软解，会拖垮 4K 硬解。
+        // 这里固定 AAC 优先，只有整条流里没有 AAC 时才退回其它编码。
+        .sortedWith(
+          compareBy<PlaybackTrack> { if (it.isAac) 0 else 1 }
+            .thenByDescending(PlaybackTrack::bandwidth),
+        )
+        .also { ordered ->
+          Log.i(
+            PlaybackLogTag,
+            "playurl audio=" + ordered.joinToString { track ->
+              "${track.id}:${track.codecs.ifBlank { track.mimeType }}:${track.bandwidth / 1000}k:aac=${track.isAac}"
+            },
+          )
+        },
       headers = headers,
     )
+  }
+
+  /** 全量轨道清点：用来判定服务端到底给了哪些编码/档位（HDR、杜比世界排查用）。 */
+  private fun logDashInventory(dash: JsonObject?) {
+    if (dash == null) {
+      Log.i(PlaybackLogTag, "dash inventory: dash 节点缺失")
+      return
+    }
+    fun trackLine(element: JsonElement): String {
+      val o = element.asObjectOrNull() ?: return "?"
+      return "id=${o.int("id")} codecid=${o.int("codecid")} " +
+        "${o.int("width")}x${o.int("height")} bw=${o.int("bandwidth")} codecs=${o.string("codecs")}"
+    }
+    val video = (dash.get("video") as? JsonArray)?.map(::trackLine).orEmpty()
+    Log.i(PlaybackLogTag, "dash.video n=${video.size} :: " + video.joinToString(" | "))
+    val dolby = dash.obj("dolby")
+    if (dolby == null) {
+      Log.i(PlaybackLogTag, "dash.dolby 缺失")
+    } else {
+      val dolbyVideo = (dolby.get("video") as? JsonArray)?.map(::trackLine).orEmpty()
+      val dolbyAudio = (dolby.get("audio") as? JsonArray)?.map(::trackLine).orEmpty()
+      Log.i(
+        PlaybackLogTag,
+        "dash.dolby type=${dolby.int("type")} video n=${dolbyVideo.size} :: " +
+          dolbyVideo.joinToString(" | ") + " || audio n=${dolbyAudio.size}",
+      )
+    }
   }
 
   private fun JsonObject.toPlaybackTrack(): PlaybackTrack {
@@ -418,7 +490,28 @@ class PlaybackRepository(
           ?: obj("segment_base")?.string("index_range")
           ?: "0-0",
       ),
+      frameRate = frameRateValue(),
     )
+  }
+
+  /**
+   * 读片源帧率。B 站 dash 的 frameRate 常见是分数串（如 `16000/672`），也可能是 `30` 或数字。
+   * 解析不出来就返回 0，MPD 里不写 frameRate，行为与旧版一致。
+   */
+  private fun JsonObject.frameRateValue(): Float {
+    val raw = string("frameRate").ifBlank { string("frame_rate") }.trim()
+    if (raw.isBlank()) return 0f
+    val slash = raw.indexOf('/')
+    if (slash > 0) {
+      val numerator = raw.substring(0, slash).trim().toFloatOrNull()
+      val denominator = raw.substring(slash + 1).trim().toFloatOrNull()
+      return if (numerator != null && denominator != null && denominator != 0f) {
+        numerator / denominator
+      } else {
+        0f
+      }
+    }
+    return raw.toFloatOrNull() ?: 0f
   }
 
   /** B 站 DASH 的 mimeType 常是容器级 video/mp4，真正编码在 codecs 串；按 codecs 解析具体 MIME。 */
@@ -449,15 +542,6 @@ class PlaybackRepository(
       host.contains("mountaintoys") || host.contains("mcdn") || uri.port == 8082 -> 1
       else -> 2
     }
-  }
-
-  private enum class ConcreteCodec { H264, H265, Av1, Other }
-
-  private fun PlaybackTrack.concreteCodec(): ConcreteCodec = when {
-    isAv1 -> ConcreteCodec.Av1
-    isH265 -> ConcreteCodec.H265
-    isH264 -> ConcreteCodec.H264
-    else -> ConcreteCodec.Other
   }
 
   private fun JsonObject.rangeString(name: String): String? {
@@ -497,6 +581,7 @@ class PlaybackRepository(
       PlaybackCodecPreference.Auto -> Unit
     }
     return when {
+      isDolbyVision -> capability.supportsDolbyVision
       isAv1 -> capability.supportsAv1
       isH265 -> capability.supportsH265
       isH264 -> capability.supportsH264
@@ -504,11 +589,15 @@ class PlaybackRepository(
     }
   }
 
-  private fun videoTrackComparator(
-    codecPreference: PlaybackCodecPreference,
-  ): Comparator<PlaybackTrack> {
+  /**
+   * 选流排序：动态范围分级优先（杜比视界 2 / HDR 1 / SDR 0），同档内编码偏好
+   * AV1 3 → H.265 2 → H.264 1，再按分辨率、码率降序。第一条就是实际播放的轨。
+   */
+  private fun videoTrackComparator(): Comparator<PlaybackTrack> {
     return compareByDescending<PlaybackTrack> { track ->
-      track.codecPriority(codecPreference)
+      track.dynamicRangeTier()
+    }.thenByDescending { track ->
+      track.codecRank()
     }.thenByDescending { track ->
       track.height
     }.thenByDescending { track ->
@@ -516,24 +605,23 @@ class PlaybackRepository(
     }
   }
 
-  private fun PlaybackTrack.codecPriority(
-    codecPreference: PlaybackCodecPreference,
-  ): Int {
-    return when (codecPreference) {
-      PlaybackCodecPreference.H264 -> if (isH264) 1 else 0
-      PlaybackCodecPreference.H265 -> if (isH265) 1 else 0
-      PlaybackCodecPreference.Av1 -> if (isAv1) 1 else 0
-      // 自动排序：优先 H.265，其次 H.264；AV1 不主动选用。
-      PlaybackCodecPreference.Auto -> when {
-        isH265 -> 2
-        isH264 -> 1
-        else -> 0
-      }
-    }
+  private fun PlaybackTrack.dynamicRangeTier(): Int = when {
+    isDolbyVision -> 2
+    isHdrQuality -> 1
+    else -> 0
+  }
+
+  private fun PlaybackTrack.codecRank(): Int = when {
+    isDolbyVision -> 2
+    isAv1 -> 3
+    isH265 -> 2
+    isH264 -> 1
+    else -> 0
   }
 
   private fun PlaybackTrack.codecLabel(): String {
     return when {
+      isDolbyVision -> "DV"
       isAv1 -> "AV1"
       isH265 -> "H.265"
       isH264 -> "H.264"

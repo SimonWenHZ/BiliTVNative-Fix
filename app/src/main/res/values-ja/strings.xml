@@ -62,7 +62,7 @@
     <string name="settings_playback_quality_720">720P</string>
     <string name="settings_playback_quality_480">480P</string>
     <string name="settings_playback_codec_title">コーデック</string>
-    <string name="settings_playback_codec_description">自動は H.265 &gt; H.264 を優先。手動選択にはこの端末が対応するコーデックのみ表示されます。</string>
+    <string name="settings_playback_codec_description">自動は AV1 &gt; H.265 &gt; H.264 を優先し、端末の対応に応じて段階的に下げます。手動選択には対応コーデックのみ表示されます。</string>
     <string name="settings_playback_codec_auto">自動</string>
     <string name="settings_playback_codec_h264">H.264</string>
     <string name="settings_playback_codec_h265">H.265</string>

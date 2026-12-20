@@ -78,13 +78,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ExoPlaybackException
-import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.kirin.bilitv.R
@@ -106,11 +111,15 @@ import com.kirin.bilitv.core.player.PlaybackTrack
 import com.kirin.bilitv.core.player.PlayerComment
 import com.kirin.bilitv.core.player.VideoshotData
 import com.kirin.bilitv.core.player.createTvPlaybackLoadControl
+import com.kirin.bilitv.core.player.TvLoadErrorHandlingPolicy
+import com.kirin.bilitv.core.player.TvRenderersFactory
+import com.kirin.bilitv.core.player.VideoFrameStats
 import com.kirin.bilitv.ui.common.ClockOverlay
 import com.kirin.bilitv.ui.common.FeedStatusScreen
 import com.kirin.bilitv.ui.common.currentClockMinuteKey
 import com.kirin.bilitv.ui.common.currentClockText
 import com.kirin.bilitv.ui.glass.biliLiquidGlassSurface
+import java.io.IOException
 import com.kirin.bilitv.ui.i18n.LocalChineseTextConverter
 import com.kirin.bilitv.ui.input.InteractionMode
 import com.kirin.bilitv.ui.input.LocalInteractionMode
@@ -237,10 +246,27 @@ fun PlayerScreen(
   val playerCompletionCoordinator = remember { PlayerCompletionCoordinator() }
   val completionReported = playerCompletionCoordinator.reported
   val controlsFocusRequester = remember { FocusRequester() }
-  val player = remember {
-    ExoPlayer.Builder(context)
+  // 渲染器工厂提到 remember 外面持有：播放源确定后要把片源帧率写进去，让解码器拿到
+  // 和 MyTVB 一样的 frame-rate / operating-rate 两个提示。
+  val renderersFactory = remember { TvRenderersFactory(context) }
+  val player: ExoPlayer = remember {
+    // 4K 档位按电视硬解能力封顶：MT5895 的 AV1/HEVC 硬解上限是 4096×2304、40Mbps，
+    // 超出这条线只能软解，必然掉帧，所以直接在轨道选择阶段就掐掉。
+    val trackParameters = DefaultTrackSelector.Parameters.Builder(context)
+      .setMaxVideoSize(MaxVideoWidth, MaxVideoHeight)
+      .setMaxVideoBitrate(MaxVideoBitrate)
+      // 视口不设上限（对齐 MyTVB）：media3 默认会按 PlayerView 尺寸挑轨，电视上 PlayerView
+      // 报的是布局尺寸而非 4K 面布，遇到"每档都超视口"时会退化到最保守的那档/低帧率处理，
+      // 表现为均匀掉帧。置成 Int.MAX_VALUE 后轨道选择只受上面的硬解上限约束。
+      .setViewportSize(Int.MAX_VALUE, Int.MAX_VALUE, false)
+      .build()
+    val trackSelector = DefaultTrackSelector(context).apply { setParameters(trackParameters) }
+    // 渲染器：解码器降级 + PCM 输出缓冲放宽到 750ms~2000ms（对齐 MyTVB 的口径）。
+    ExoPlayer.Builder(context, renderersFactory)
+      .setTrackSelector(trackSelector)
       .setLoadControl(createTvPlaybackLoadControl())
       .build()
+      .also { exo -> exo.addAnalyticsListener(PlaybackDiagListener()) }
   }
   val diagLastLogAt = remember { mutableLongStateOf(0L) }
   var playerView by remember { mutableStateOf<PlayerView?>(null) }
@@ -1100,7 +1126,7 @@ fun PlayerScreen(
         }
         val fallbackPosition = playbackPositionState.longValue
         // 编码回退：H.265 解不了退 H.264
-        if (playerLoadStateHolder.requestCodecFallback(fallbackPosition, playbackCodecPreference)) {
+        if (playerLoadStateHolder.requestCodecFallback(fallbackPosition, playbackCodecPreference, errTrack?.codecs)) {
           Log.i(
             PlayerPlaybackLogTag,
             "playback error -> 自动回退编码 ${playerLoadStateHolder.currentForcedCodec?.key}",
@@ -1208,15 +1234,50 @@ fun PlayerScreen(
       currentCodecText = info.videoTracks.firstOrNull()?.codecLabel().orEmpty()
       Log.i(PlayerDiagLogTag, "tracks video=[${info.videoTracks.joinToString(" | ") { it.diagSummary() }}]")
       Log.i(PlayerDiagLogTag, "tracks audio=[${info.audioTracks.joinToString(" | ") { it.diagSummary() }}]")
-      val mediaSource = DashMediaSource.Factory(
-        DefaultDataSource.Factory(
-          context,
-          BiliMediaDataSourceFactory(
-            client = playbackHttpClient,
-            headers = info.headers,
-          ).create(),
-        ),
-      ).createMediaSource(buildDashMediaItem(info))
+      // 2026-12-20 对拍 MyTVB（VideoPlayerDashMediaSourceFactory.kt:100-106）：
+      // 不再走 sidx 分片的 DASH 源，改成"视频轨 + 音轨各一条 ProgressiveMediaSource，
+      // 再用 MergingMediaSource 合并"的直链形态。目的：绕开 DASH 每 ~2 秒一个 chunk 的
+      // Mp4Extractor 重建 + sampleOffsetUs 修正，验证 AV1 的运动不平顺是否来自分片解析。
+      val dataSourceFactory = DefaultDataSource.Factory(
+        context,
+        BiliMediaDataSourceFactory(
+          client = playbackHttpClient,
+          headers = info.headers,
+        ).create(),
+      )
+      fun progressiveSource(track: PlaybackTrack): MediaSource =
+        ProgressiveMediaSource.Factory(dataSourceFactory)
+          // 长视频直链偶尔一次读超时不该整条重建源：密重试（0.5s 递增、最多 12 次）。
+          .setLoadErrorHandlingPolicy(TvLoadErrorHandlingPolicy())
+          .createMediaSource(
+            MediaItem.Builder()
+              .setUri(track.baseUrl)
+              .setMimeType(track.mimeType.takeIf { it.isNotBlank() })
+              .build(),
+          )
+
+      val videoTrack = info.videoTracks.firstOrNull()
+      val audioTrack = info.audioTracks.maxByOrNull { it.bandwidth } ?: info.audioTracks.firstOrNull()
+      // MP4 提取器会把 Format.frameRate 覆盖成 NO_VALUE，这里用 playurl 给的帧率补回去，
+      // 让解码器的 MediaFormat 带上同 MyTVB 的 frame-rate / operating-rate。
+      renderersFactory.sourceFrameRateHint = videoTrack?.frameRate?.takeIf { it > 0f } ?: 0f
+      Log.i(
+        PlayerDiagLogTag,
+        "frame rate hint=${renderersFactory.sourceFrameRateHint}",
+      )
+      val mediaSource: MediaSource = when {
+        videoTrack == null && audioTrack != null -> progressiveSource(audioTrack)
+        videoTrack != null && audioTrack != null ->
+          MergingMediaSource(true, progressiveSource(videoTrack), progressiveSource(audioTrack))
+        videoTrack != null -> progressiveSource(videoTrack)
+        else -> error("no playable track")
+      }
+      Log.i(
+        PlayerDiagLogTag,
+        "media source: progressive-merge video=" +
+          "${videoTrack?.id}:${videoTrack?.width}x${videoTrack?.height}:${videoTrack?.codecs}/bw=${videoTrack?.bandwidth} " +
+          "audio=${audioTrack?.codecs}/bw=${audioTrack?.bandwidth}",
+      )
       player.setMediaSource(mediaSource)
       player.prepare()
       player.setPlaybackSpeed(playbackSpeed)
@@ -1259,7 +1320,7 @@ fun PlayerScreen(
           PlayerDiagLogTag,
           "poll pos=$currentPositionMs dur=${player.duration} buffered=${player.bufferedPercentage}% " +
             "codec=${diagFormat?.codecs ?: "-"} res=${diagFormat?.width}x${diagFormat?.height} fps=${diagFormat?.frameRate} bw=${diagFormat?.bitrate ?: 0} " +
-            "state=${diagStateName(player.playbackState)}",
+            "state=${diagStateName(player.playbackState)} ${VideoFrameStats.snapshotAndReset()}",
         )
       }
       if (showClockState.value) {
@@ -1850,61 +1911,6 @@ private fun PlayerFailedBackButton(
   }
 }
 
-private fun buildDashMediaItem(info: PlaybackInfo): MediaItem {
-  return MediaItem.Builder()
-    .setUri(buildDashManifest(info))
-    .setMimeType(MimeTypes.APPLICATION_MPD)
-    .build()
-}
-
-private fun buildDashManifest(info: PlaybackInfo): String {
-  val videoRepresentations = info.videoTracks.joinToString(separator = "\n") { track ->
-    track.toRepresentation(adaptationSetId = "0", contentType = "video")
-  }
-  val audioRepresentations = info.audioTracks.joinToString(separator = "\n") { track ->
-    track.toRepresentation(adaptationSetId = "1", contentType = "audio")
-  }
-  val durationSeconds = (info.durationMs / 1000L).coerceAtLeast(1L)
-  return """
-    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT${durationSeconds}S" minBufferTime="PT1.5S" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011">
-      <Period duration="PT${durationSeconds}S">
-        <AdaptationSet id="0" contentType="video" mimeType="${info.videoTracks.firstOrNull()?.mimeType.orEmpty().ifBlank { "video/mp4" }}" segmentAlignment="true">
-          $videoRepresentations
-        </AdaptationSet>
-        <AdaptationSet id="1" contentType="audio" mimeType="${info.audioTracks.firstOrNull()?.mimeType.orEmpty().ifBlank { "audio/mp4" }}" segmentAlignment="true">
-          $audioRepresentations
-        </AdaptationSet>
-      </Period>
-    </MPD>
-  """.trimIndent()
-    .toByteArray(Charsets.UTF_8)
-    .let { bytes -> "data:application/dash+xml;base64,${android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)}" }
-}
-
-private fun PlaybackTrack.toRepresentation(adaptationSetId: String, contentType: String): String {
-  val dimensions = if (contentType == "video") {
-    """ width="$width" height="$height""""
-  } else {
-    ""
-  }
-  val baseUrlElements = (listOf(baseUrl) + backupUrls).joinToString("\n") { "<BaseURL>${it.escapeXml()}</BaseURL>" }
-  return """
-    <Representation id="${adaptationSetId}_$id" bandwidth="$bandwidth" codecs="${codecs.escapeXml()}"$dimensions>
-      $baseUrlElements
-      <SegmentBase indexRange="${segmentBase.indexRange.escapeXml()}">
-        <Initialization range="${segmentBase.initializationRange.escapeXml()}" />
-      </SegmentBase>
-    </Representation>
-  """.trimIndent()
-}
-
-private fun String.escapeXml(): String {
-  return replace("&", "&amp;")
-    .replace("\"", "&quot;")
-    .replace("<", "&lt;")
-    .replace(">", "&gt;")
-}
-
 private fun stepFloat(current: Float, values: List<Float>, delta: Int): Float {
   val index = values.indexOf(current).takeIf { it >= 0 } ?: values.indexOfFirst { it >= current }.takeIf { it >= 0 } ?: 0
   return values[(index + delta).coerceIn(0, values.lastIndex)]
@@ -2408,6 +2414,127 @@ private const val PlayerDanmakuLogTag = "BiliTVNative:Danmaku"
 private const val PlayerPlaybackLogTag = "BiliTVNative:Playback"
 private const val PlayerDiagLogTag = "BiliTVNative:Diag"
 private const val DiagPollIntervalMs = 2_000L
+
+/**
+ * 播放异常取证：把"卡"拆成可判定的三类事件——掉帧、音频 underrun、解码器重建。
+ *
+ * 只打日志不改变任何播放行为，靠 `adb logcat` 里的 `BiliTVNative:Diag` 就能看清到底是
+ * 解码跟不上（drop 增长）、音频断层（underrun 增长）还是切档/重建（decoder init 增长）。
+ */
+private class PlaybackDiagListener : AnalyticsListener {
+  private var droppedTotal = 0L
+  private var underrunTotal = 0L
+  private var decoderInitTotal = 0
+  private val loadStartedAtMs = HashMap<Long, Long>()
+
+  /** 数据加载开始：定位"拉流被暂停/卡住"到底是网络请求本身还是缓冲水位。 */
+  override fun onLoadStarted(
+    eventTime: AnalyticsListener.EventTime,
+    loadEventInfo: LoadEventInfo,
+    mediaLoadData: MediaLoadData,
+  ) {
+    loadStartedAtMs[loadEventInfo.loadTaskId] = eventTime.realtimeMs
+    Log.i(
+      PlayerDiagLogTag,
+      "load start task=${loadEventInfo.loadTaskId} type=${mediaLoadData.dataType} " +
+        "track=${mediaLoadData.trackType} mediaStartMs=${mediaLoadData.mediaStartTimeMs} " +
+        "host=${diagHost(loadEventInfo.dataSpec.uri.toString())} " +
+        "pos=${loadEventInfo.dataSpec.position} len=${loadEventInfo.dataSpec.length}",
+    )
+  }
+
+  override fun onLoadCompleted(
+    eventTime: AnalyticsListener.EventTime,
+    loadEventInfo: LoadEventInfo,
+    mediaLoadData: MediaLoadData,
+  ) {
+    val cost = eventTime.realtimeMs - (loadStartedAtMs.remove(loadEventInfo.loadTaskId) ?: eventTime.realtimeMs)
+    Log.i(
+      PlayerDiagLogTag,
+      "load done task=${loadEventInfo.loadTaskId} costMs=$cost bytes=${loadEventInfo.bytesLoaded} " +
+        "type=${mediaLoadData.dataType}",
+    )
+  }
+
+  override fun onLoadCanceled(
+    eventTime: AnalyticsListener.EventTime,
+    loadEventInfo: LoadEventInfo,
+    mediaLoadData: MediaLoadData,
+  ) {
+    val cost = eventTime.realtimeMs - (loadStartedAtMs.remove(loadEventInfo.loadTaskId) ?: eventTime.realtimeMs)
+    Log.i(
+      PlayerDiagLogTag,
+      "load canceled task=${loadEventInfo.loadTaskId} costMs=$cost bytes=${loadEventInfo.bytesLoaded} " +
+        "type=${mediaLoadData.dataType}",
+    )
+  }
+
+  override fun onLoadError(
+    eventTime: AnalyticsListener.EventTime,
+    loadEventInfo: LoadEventInfo,
+    mediaLoadData: MediaLoadData,
+    error: IOException,
+    wasCanceled: Boolean,
+  ) {
+    val cost = eventTime.realtimeMs - (loadStartedAtMs.remove(loadEventInfo.loadTaskId) ?: eventTime.realtimeMs)
+    Log.w(
+      PlayerDiagLogTag,
+      "load error task=${loadEventInfo.loadTaskId} costMs=$cost canceled=$wasCanceled " +
+        "host=${diagHost(loadEventInfo.dataSpec.uri.toString())} " +
+        "ex=${error.javaClass.simpleName}: ${error.message}",
+    )
+  }
+
+  override fun onPlaybackStateChanged(
+    eventTime: AnalyticsListener.EventTime,
+    playbackState: Int,
+  ) {
+    Log.i(PlayerDiagLogTag, "state -> ${diagStateName(playbackState)}")
+  }
+
+  override fun onDroppedVideoFrames(
+    eventTime: AnalyticsListener.EventTime,
+    droppedFrames: Int,
+    elapsedMs: Long,
+  ) {
+    droppedTotal += droppedFrames
+    Log.i(
+      PlayerDiagLogTag,
+      "drop frames=$droppedFrames in ${elapsedMs}ms totalDrop=$droppedTotal",
+    )
+  }
+
+  override fun onAudioUnderrun(
+    eventTime: AnalyticsListener.EventTime,
+    bufferSize: Int,
+    bufferSizeMs: Long,
+    elapsedSinceLastFeedMs: Long,
+  ) {
+    underrunTotal++
+    Log.i(
+      PlayerDiagLogTag,
+      "audio underrun #$underrunTotal bufferMs=$bufferSizeMs sinceFeedMs=$elapsedSinceLastFeedMs",
+    )
+  }
+
+  override fun onVideoDecoderInitialized(
+    eventTime: AnalyticsListener.EventTime,
+    decoderName: String,
+    initializedTimestampMs: Long,
+    initializationDurationMs: Long,
+  ) {
+    decoderInitTotal++
+    Log.i(
+      PlayerDiagLogTag,
+      "video decoder init #$decoderInitTotal name=$decoderName costMs=$initializationDurationMs",
+    )
+  }
+}
+
+/** 电视硬解上限：4096×2304 60fps、40Mbps，超出只能软解。 */
+private const val MaxVideoWidth = 4096
+private const val MaxVideoHeight = 2304
+private const val MaxVideoBitrate = 40_000_000
 
 /** 源/网络/渲染解码类错误才允许编码回退；意外、远端命令等换编码也救不了。 */
 private fun isCodecFallbackEligible(error: ExoPlaybackException?): Boolean = when (error?.type) {

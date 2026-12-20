@@ -61,7 +61,7 @@
     <string name="settings_playback_quality_720">720P</string>
     <string name="settings_playback_quality_480">480P</string>
     <string name="settings_playback_codec_title">解碼器</string>
-    <string name="settings_playback_codec_description">自動優先 H.265 &gt; H.264，手動選項只顯示目前裝置支援的編碼。</string>
+    <string name="settings_playback_codec_description">自動優先 AV1 &gt; H.265 &gt; H.264，逐級按硬解能力下降；手動只顯示裝置支援的編碼。</string>
     <string name="settings_playback_codec_auto">自動</string>
     <string name="settings_playback_codec_h264">H.264</string>
     <string name="settings_playback_codec_h265">H.265</string>

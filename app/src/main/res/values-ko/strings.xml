@@ -62,7 +62,7 @@
     <string name="settings_playback_quality_720">720P</string>
     <string name="settings_playback_quality_480">480P</string>
     <string name="settings_playback_codec_title">코덱</string>
-    <string name="settings_playback_codec_description">자동은 H.265 &gt; H.264를 우선합니다. 수동 선택에는 이 기기가 지원하는 코덱만 표시됩니다.</string>
+    <string name="settings_playback_codec_description">자동은 AV1 &gt; H.265 &gt; H.264를 우선하며 기기 지원에 따라 단계적으로 낮춥니다. 수동 선택에는 지원 코덱만 표시됩니다.</string>
     <string name="settings_playback_codec_auto">자동</string>
     <string name="settings_playback_codec_h264">H.264</string>
     <string name="settings_playback_codec_h265">H.265</string>
