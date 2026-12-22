@@ -9,7 +9,7 @@
 - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — el SponsorSkip sigue su protocolo de segmentos omitidos por hashID (k-anonimato); gracias a Ajay Ramachandran y a la comunidad por las contribuciones de segmentos.
 - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** — la instancia de segmentos omitidos de Bilibili y el ecosistema comunitario toman como referencia este proyecto.
 
-Este fork aplica correcciones y ajustes sobre selección de flujo en vídeos largos, degradación de reproducción, adaptación al mando de TV y localización de la interfaz en varios idiomas, sobre el trabajo de upstream, y añade compatibilidad con Dolby Vision y HDR. En tabletas sigue funcionando; las mejoras como la selección de flujo, Dolby Vision y HDR también se aplican en ellas, pero las nuevas funciones de interfaz e interacción (UI/UE) pueden no adaptarse a las tabletas.
+Este fork aplica correcciones y ajustes sobre selección de flujo en vídeos largos, degradación de reproducción, adaptación al mando de TV y localización de la interfaz en varios idiomas, sobre el trabajo de upstream, y añade compatibilidad con Dolby Vision y HDR. En tabletas sigue funcionando; las mejoras relacionadas con la reproducción también se aplican en ellas, pero las nuevas funciones de interfaz e interacción (UI/UE) ya no se adaptan a las tabletas.
 
 **Requisitos:** Android 6.0 (API 23) o superior. Actualizar por encima de una versión anterior de este proyecto conserva el inicio de sesión y el progreso de reproducción; este paquete usa una firma distinta a la original de upstream, así que si al instalar sobre la original hay conflicto de firma, desinstala la original primero.
 
