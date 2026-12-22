@@ -9,7 +9,7 @@
 - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** —— 空降助手兼容其 hashID（K-匿名）跳过片段协议，感谢 Ajay Ramachandran 与社区的片段标注贡献。
 - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** —— B 站空降助手片段实例与社区生态参考该项目。
 
-本 fork 在上述基础上针对长视频选流、播放降级、TV 遥控器适配、界面多语言等问题做了修复与调整；若上游项目有更新，仍以原仓库为准。
+本 fork 在上述基础上针对长视频选流、播放降级、TV 遥控器适配、界面多语言等问题做了修复与调整，并适配杜比视界及 HDR。平板目前仍可正常使用，但后续新增功能可能不再适用于平板。
 
 **安装要求**：Android 6.0（API 23）及以上设备。从本项目旧版本覆盖更新安装，可保留登录态与播放进度；本包签名与上游原版不同，若由原版直接覆盖安装出现签名校验冲突，需先卸载原版。
 
