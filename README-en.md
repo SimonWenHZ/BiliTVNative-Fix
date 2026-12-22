@@ -9,7 +9,7 @@
 - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — the SponsorSkip follows its hashID (k-anonymity) skip-segment protocol; thanks to Ajay Ramachandran and the community for segment contributions.
 - **[BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock)** — the Bilibili skip-segment instance and community ecosystem reference this project.
 
-This fork applies fixes and tweaks around long-video stream selection, playback downgrade, TV remote adaptation, and UI multi-language localization on top of the upstream work, and adds Dolby Vision and HDR support. Tablets still work today, but new features may no longer target tablets.
+This fork applies fixes and tweaks around long-video stream selection, playback downgrade, TV remote adaptation, and UI multi-language localization on top of the upstream work, and adds Dolby Vision and HDR support. Tablets still work today, but new UI/UE features may no longer target tablets.
 
 **Requirements:** Android 6.0 (API 23) or above. Updating in place over an older version of this project keeps your login state and playback progress; this package is signed with a different certificate than the upstream original, so if installing over the original causes a signature conflict, uninstall the original first.
 
