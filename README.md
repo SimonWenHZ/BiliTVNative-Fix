@@ -158,13 +158,7 @@ Android 13 及以上设备可以在精致档中单独开启实验液态玻璃控
 
 ## 构建
 
-构建环境：
-
-- JDK 17
-- Android SDK 36（`compileSdk = 36`，`minSdk = 23`）
-- Gradle Wrapper 随仓库提供
-
-先设好环境变量：
+需要 JDK 17、Android SDK 36（`compileSdk = 36` / `minSdk = 23`）与仓库内的 Gradle Wrapper：
 
 ```powershell
 $env:JAVA_HOME = "<JDK 17 路径>"
@@ -172,36 +166,24 @@ $env:ANDROID_HOME = "<Android SDK 路径>"
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 ```
 
-Debug 构建：
+一键三档（推荐），或只打一档：
 
 ```powershell
-.\gradlew.bat :app:assembleDebug
+.\build-release.bat                  # armeabi-v7a + arm64-v8a + universal
+.\build-release.bat universal        # 只打一档，也可写 armeabi-v7a / arm64-v8a
 ```
 
-Release 分三档：单架构用 `-PtargetAbi` 指定，不指定就是 universal（32 位与 64 位打进同一个包）。
+产物在 `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`，名为 `BiliTVNative-<abi>-release.apk`。
+
+手动 gradle（需要自定义参数时）：单架构用 `-PtargetAbi` 指定，不指定即 universal；产物统一为 `%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk`，须自行改名；根目录可用 `-PbilitvBuildRoot=<目录>` 改写。
 
 ```powershell
-# 32 位：TV、老盒子
 .\gradlew.bat :app:assembleRelease -PtargetAbi=armeabi-v7a -x lintVitalRelease --console=plain
-
-# 64 位：新电视、平板
 .\gradlew.bat :app:assembleRelease -PtargetAbi=arm64-v8a -x lintVitalRelease --console=plain
-
-# universal：不带 targetAbi
 .\gradlew.bat :app:assembleRelease -x lintVitalRelease --console=plain
 ```
 
-每档产物都是同一个文件名，打完立刻改名归档，否则会被下一档覆盖：
-
-```text
-%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk
-```
-
-根目录可用 `-PbilitvBuildRoot=<目录>` 改写。发布命名为 `BiliTVNative-v<版本>-fix-<abi>.apk`，universal 档写 `-universal`。
-
-`build-release.bat` 支持上述三档：不带参数时依次构建 `armeabi-v7a` 与 `arm64-v8a`，`.\build-release.bat universal` 构建通用包；产物统一复制到 `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`。
-
-Release 已启用 R8、资源裁剪、语言资源过滤和保守 Baseline Profile。
+发布命名 `BiliTVNative-v<版本>-fix-<abi>.apk`（universal 写 `-universal`）。Debug 用 `.\gradlew.bat :app:assembleDebug`。Release 已启用 R8、资源裁剪、语言资源过滤和保守 Baseline Profile。
 
 ## 技术栈
 

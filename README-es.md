@@ -158,13 +158,7 @@ Los interruptores de categoría de inicio se muestran a la derecha; se conserva 
 
 ## Compilación
 
-Entorno de compilación:
-
-- JDK 17
-- Android SDK 36 (`compileSdk = 36`, `minSdk = 23`)
-- Gradle Wrapper incluido en el repositorio
-
-Primero define las variables de entorno:
+Requiere JDK 17, Android SDK 36 (`compileSdk = 36` / `minSdk = 23`) y el Gradle Wrapper incluido:
 
 ```powershell
 $env:JAVA_HOME = "<ruta de JDK 17>"
@@ -172,36 +166,24 @@ $env:ANDROID_HOME = "<ruta del Android SDK>"
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 ```
 
-Compilación Debug:
+Compilar las tres variantes (recomendado), o solo una:
 
 ```powershell
-.\gradlew.bat :app:assembleDebug
+.\build-release.bat                  # armeabi-v7a + arm64-v8a + universal
+.\build-release.bat universal        # una sola variante; también armeabi-v7a / arm64-v8a
 ```
 
-El Release tiene tres variantes: se elige un solo ABI con `-PtargetAbi`, o se omite para universal (32 y 64 bits en un mismo paquete).
+Los APK quedan en `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\` como `BiliTVNative-<abi>-release.apk`.
+
+gradle manual (para parámetros propios): elige un ABI con `-PtargetAbi`, omítelo para universal; la salida siempre es `%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk`, así que renómbrala tú mismo; la raíz se cambia con `-PbilitvBuildRoot=<directorio>`.
 
 ```powershell
-# 32 bits: TV y cajas antiguas
 .\gradlew.bat :app:assembleRelease -PtargetAbi=armeabi-v7a -x lintVitalRelease --console=plain
-
-# 64 bits: TV modernos y tabletas
 .\gradlew.bat :app:assembleRelease -PtargetAbi=arm64-v8a -x lintVitalRelease --console=plain
-
-# universal: sin targetAbi
 .\gradlew.bat :app:assembleRelease -x lintVitalRelease --console=plain
 ```
 
-Todas las variantes generan el mismo nombre de archivo, así que renómbralo y guárdalo justo después de cada compilación o la siguiente lo sobrescribirá:
-
-```text
-%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk
-```
-
-El directorio raíz se puede cambiar con `-PbilitvBuildRoot=<directorio>`. Los APK publicados se nombran `BiliTVNative-v<versión>-fix-<abi>.apk`, y la variante universal lleva `-universal`.
-
-`build-release.bat` cubre las tres variantes: sin argumentos compila `armeabi-v7a` y luego `arm64-v8a`, y `.\build-release.bat universal` genera el paquete universal; todos los APK se copian a `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`.
-
-El Release activa R8, reducción de recursos, filtrado de recursos de idioma y un Baseline Profile conservador.
+Los APK publicados se nombran `BiliTVNative-v<versión>-fix-<abi>.apk` (`-universal` para universal). Debug: `.\gradlew.bat :app:assembleDebug`. El Release activa R8, reducción de recursos, filtrado de recursos de idioma y un Baseline Profile conservador.
 
 ## Stack técnico
 

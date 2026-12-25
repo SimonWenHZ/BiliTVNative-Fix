@@ -158,13 +158,7 @@ danmaku 레이어는 기본 DanmakuView가 담당하며, danmaku XML 디코딩�
 
 ## 빌드
 
-빌드 환경:
-
-- JDK 17
-- Android SDK 36 (`compileSdk = 36`, `minSdk = 23`)
-- Gradle Wrapper는 저장소에 포함
-
-먼저 환경 변수를 설정합니다.
+JDK 17, Android SDK 36(`compileSdk = 36` / `minSdk = 23`), 저장소에 포함된 Gradle Wrapper가 필요합니다.
 
 ```powershell
 $env:JAVA_HOME = "<JDK 17 경로>"
@@ -172,36 +166,24 @@ $env:ANDROID_HOME = "<Android SDK 경로>"
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 ```
 
-Debug 빌드:
+세 가지를 한 번에 빌드(권장)하거나 하나만:
 
 ```powershell
-.\gradlew.bat :app:assembleDebug
+.\build-release.bat                  # armeabi-v7a + arm64-v8a + universal
+.\build-release.bat universal        # 단일 지정. armeabi-v7a / arm64-v8a도 가능
 ```
 
-Release는 세 가지입니다. 단일 ABI는 `-PtargetAbi`로 지정하고, 지정하지 않으면 universal(32비트와 64비트를 한 패키지에 포함)입니다.
+APK는 `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`에 `BiliTVNative-<abi>-release.apk`로 저장됩니다.
+
+수동 gradle(인자를 바꿔야 할 때): 단일 ABI는 `-PtargetAbi`로 지정하고, 지정하지 않으면 universal입니다. 출력은 항상 `%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk`이므로 직접 이름을 바꿔야 합니다. 루트는 `-PbilitvBuildRoot=<디렉터리>`로 변경합니다.
 
 ```powershell
-# 32비트: TV, 구형 박스
 .\gradlew.bat :app:assembleRelease -PtargetAbi=armeabi-v7a -x lintVitalRelease --console=plain
-
-# 64비트: 최신 TV, 태블릿
 .\gradlew.bat :app:assembleRelease -PtargetAbi=arm64-v8a -x lintVitalRelease --console=plain
-
-# universal: targetAbi 없음
 .\gradlew.bat :app:assembleRelease -x lintVitalRelease --console=plain
 ```
 
-모든 빌드의 출력 파일명이 같으므로, 빌드 직후 이름을 바꿔 보관해야 합니다(다음 빌드가 덮어씁니다).
-
-```text
-%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk
-```
-
-루트 디렉터리는 `-PbilitvBuildRoot=<디렉터리>`로 바꿀 수 있습니다. 배포 파일명은 `BiliTVNative-v<버전>-fix-<abi>.apk`이며, universal은 `-universal`을 붙입니다.
-
-`build-release.bat`은 위 세 가지를 모두 지원합니다. 인수가 없으면 `armeabi-v7a` → `arm64-v8a` 순서로 빌드하고, `.\build-release.bat universal`은 universal 패키지를 빌드합니다. APK는 모두 `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`로 복사됩니다.
-
-Release에서는 R8, 리소스 축소, 언어 리소스 필터, 보수적인 Baseline Profile을 활성화합니다.
+배포 파일명은 `BiliTVNative-v<버전>-fix-<abi>.apk`(universal은 `-universal`). Debug: `.\gradlew.bat :app:assembleDebug`. Release에서는 R8, 리소스 축소, 언어 리소스 필터, 보수적인 Baseline Profile을 활성화합니다.
 
 ## 기술 스택
 
