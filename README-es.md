@@ -161,8 +161,16 @@ Los interruptores de categoría de inicio se muestran a la derecha; se conserva 
 Entorno de compilación:
 
 - JDK 17
-- Android SDK 36
-- Android 6.0 (API 23) o superior
+- Android SDK 36 (`compileSdk = 36`, `minSdk = 23`)
+- Gradle Wrapper incluido en el repositorio
+
+Primero define las variables de entorno:
+
+```powershell
+$env:JAVA_HOME = "<ruta de JDK 17>"
+$env:ANDROID_HOME = "<ruta del Android SDK>"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+```
 
 Compilación Debug:
 
@@ -170,26 +178,30 @@ Compilación Debug:
 .\gradlew.bat :app:assembleDebug
 ```
 
-Compilar a la vez el Release `armeabi-v7a` (TV habitual) y `arm64-v8a` (tableta/TV modernos):
+El Release tiene tres variantes: se elige un solo ABI con `-PtargetAbi`, o se omite para universal (32 y 64 bits en un mismo paquete).
 
 ```powershell
-.\build-release.bat
+# 32 bits: TV y cajas antiguas
+.\gradlew.bat :app:assembleRelease -PtargetAbi=armeabi-v7a -x lintVitalRelease --console=plain
+
+# 64 bits: TV modernos y tabletas
+.\gradlew.bat :app:assembleRelease -PtargetAbi=arm64-v8a -x lintVitalRelease --console=plain
+
+# universal: sin targetAbi
+.\gradlew.bat :app:assembleRelease -x lintVitalRelease --console=plain
 ```
 
-Compilar un solo ABI:
-
-```powershell
-.\build-release.bat armeabi-v7a
-.\build-release.bat arm64-v8a
-```
-
-Los APK Release se guardan en:
+Todas las variantes generan el mismo nombre de archivo, así que renómbralo y guárdalo justo después de cada compilación o la siguiente lo sobrescribirá:
 
 ```text
-%USERPROFILE%\.gradle\bilitv-native-build\release-apks\
+%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk
 ```
 
-Con nombres `BiliTVNative-armeabi-v7a-release.apk` y `BiliTVNative-arm64-v8a-release.apk`. El Release activa R8, reducción de recursos, filtrado de recursos de idioma y un Baseline Profile conservador.
+El directorio raíz se puede cambiar con `-PbilitvBuildRoot=<directorio>`. Los APK publicados se nombran `BiliTVNative-v<versión>-fix-<abi>.apk`, y la variante universal lleva `-universal`.
+
+`build-release.bat` cubre las tres variantes: sin argumentos compila `armeabi-v7a` y luego `arm64-v8a`, y `.\build-release.bat universal` genera el paquete universal; todos los APK se copian a `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`.
+
+El Release activa R8, reducción de recursos, filtrado de recursos de idioma y un Baseline Profile conservador.
 
 ## Stack técnico
 

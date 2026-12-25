@@ -161,8 +161,16 @@ danmaku 레이어는 기본 DanmakuView가 담당하며, danmaku XML 디코딩�
 빌드 환경:
 
 - JDK 17
-- Android SDK 36
-- Android 6.0（API 23） 이상
+- Android SDK 36 (`compileSdk = 36`, `minSdk = 23`)
+- Gradle Wrapper는 저장소에 포함
+
+먼저 환경 변수를 설정합니다.
+
+```powershell
+$env:JAVA_HOME = "<JDK 17 경로>"
+$env:ANDROID_HOME = "<Android SDK 경로>"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+```
 
 Debug 빌드:
 
@@ -170,26 +178,30 @@ Debug 빌드:
 .\gradlew.bat :app:assembleDebug
 ```
 
-TV에서 일반적인 `armeabi-v7a`와 최신 태블릿/TV용 `arm64-v8a` Release를 함께 빌드:
+Release는 세 가지입니다. 단일 ABI는 `-PtargetAbi`로 지정하고, 지정하지 않으면 universal(32비트와 64비트를 한 패키지에 포함)입니다.
 
 ```powershell
-.\build-release.bat
+# 32비트: TV, 구형 박스
+.\gradlew.bat :app:assembleRelease -PtargetAbi=armeabi-v7a -x lintVitalRelease --console=plain
+
+# 64비트: 최신 TV, 태블릿
+.\gradlew.bat :app:assembleRelease -PtargetAbi=arm64-v8a -x lintVitalRelease --console=plain
+
+# universal: targetAbi 없음
+.\gradlew.bat :app:assembleRelease -x lintVitalRelease --console=plain
 ```
 
-단일 ABI만 빌드:
-
-```powershell
-.\build-release.bat armeabi-v7a
-.\build-release.bat arm64-v8a
-```
-
-Release APK는 다음에 저장됩니다.
+모든 빌드의 출력 파일명이 같으므로, 빌드 직후 이름을 바꿔 보관해야 합니다(다음 빌드가 덮어씁니다).
 
 ```text
-%USERPROFILE%\.gradle\bilitv-native-build\release-apks\
+%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk
 ```
 
-이름은 `BiliTVNative-armeabi-v7a-release.apk`, `BiliTVNative-arm64-v8a-release.apk`입니다. Release에서는 R8, 리소스 축소, 언어 리소스 필터, 보수적인 Baseline Profile을 활성화합니다.
+루트 디렉터리는 `-PbilitvBuildRoot=<디렉터리>`로 바꿀 수 있습니다. 배포 파일명은 `BiliTVNative-v<버전>-fix-<abi>.apk`이며, universal은 `-universal`을 붙입니다.
+
+`build-release.bat`은 위 세 가지를 모두 지원합니다. 인수가 없으면 `armeabi-v7a` → `arm64-v8a` 순서로 빌드하고, `.\build-release.bat universal`은 universal 패키지를 빌드합니다. APK는 모두 `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`로 복사됩니다.
+
+Release에서는 R8, 리소스 축소, 언어 리소스 필터, 보수적인 Baseline Profile을 활성화합니다.
 
 ## 기술 스택
 

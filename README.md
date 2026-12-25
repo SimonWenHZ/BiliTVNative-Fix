@@ -161,8 +161,16 @@ Android 13 及以上设备可以在精致档中单独开启实验液态玻璃控
 构建环境：
 
 - JDK 17
-- Android SDK 36
-- Android 6.0（API 23）及以上设备
+- Android SDK 36（`compileSdk = 36`，`minSdk = 23`）
+- Gradle Wrapper 随仓库提供
+
+先设好环境变量：
+
+```powershell
+$env:JAVA_HOME = "<JDK 17 路径>"
+$env:ANDROID_HOME = "<Android SDK 路径>"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+```
 
 Debug 构建：
 
@@ -170,26 +178,30 @@ Debug 构建：
 .\gradlew.bat :app:assembleDebug
 ```
 
-同时构建 TV 常用的 `armeabi-v7a` 和现代平板/电视常用的 `arm64-v8a` Release：
+Release 分三档：单架构用 `-PtargetAbi` 指定，不指定就是 universal（32 位与 64 位打进同一个包）。
 
 ```powershell
-.\build-release.bat
+# 32 位：TV、老盒子
+.\gradlew.bat :app:assembleRelease -PtargetAbi=armeabi-v7a -x lintVitalRelease --console=plain
+
+# 64 位：新电视、平板
+.\gradlew.bat :app:assembleRelease -PtargetAbi=arm64-v8a -x lintVitalRelease --console=plain
+
+# universal：不带 targetAbi
+.\gradlew.bat :app:assembleRelease -x lintVitalRelease --console=plain
 ```
 
-只构建单个 ABI：
-
-```powershell
-.\build-release.bat armeabi-v7a
-.\build-release.bat arm64-v8a
-```
-
-Release APK 会保存在：
+每档产物都是同一个文件名，打完立刻改名归档，否则会被下一档覆盖：
 
 ```text
-%USERPROFILE%\.gradle\bilitv-native-build\release-apks\
+%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk
 ```
 
-对应文件名为 `BiliTVNative-armeabi-v7a-release.apk` 和 `BiliTVNative-arm64-v8a-release.apk`。Release 已启用 R8、资源裁剪、语言资源过滤和保守 Baseline Profile。
+根目录可用 `-PbilitvBuildRoot=<目录>` 改写。发布命名为 `BiliTVNative-v<版本>-fix-<abi>.apk`，universal 档写 `-universal`。
+
+`build-release.bat` 支持上述三档：不带参数时依次构建 `armeabi-v7a` 与 `arm64-v8a`，`.\build-release.bat universal` 构建通用包；产物统一复制到 `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\`。
+
+Release 已启用 R8、资源裁剪、语言资源过滤和保守 Baseline Profile。
 
 ## 技术栈
 

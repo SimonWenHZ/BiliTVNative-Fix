@@ -161,8 +161,16 @@ Android 13 以上では、リファインド段で実験的なリキッドグラ
 ビルド環境：
 
 - JDK 17
-- Android SDK 36
-- Android 6.0（API 23）以上
+- Android SDK 36（`compileSdk = 36`、`minSdk = 23`）
+- Gradle Wrapper はリポジトリに同梱
+
+先に環境変数を設定します。
+
+```powershell
+$env:JAVA_HOME = "<JDK 17 のパス>"
+$env:ANDROID_HOME = "<Android SDK のパス>"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+```
 
 Debug ビルド：
 
@@ -170,26 +178,30 @@ Debug ビルド：
 .\gradlew.bat :app:assembleDebug
 ```
 
-TV で一般的な `armeabi-v7a` と、現代のタブレット／TV 向けの `arm64-v8a` の Release を同時にビルド：
+Release は三通りです。単一 ABI は `-PtargetAbi` で指定し、指定しない場合は universal（32 ビットと 64 ビットを 1 つのパッケージに同梱）になります。
 
 ```powershell
-.\build-release.bat
+# 32 ビット：TV、旧型ボックス
+.\gradlew.bat :app:assembleRelease -PtargetAbi=armeabi-v7a -x lintVitalRelease --console=plain
+
+# 64 ビット：新しいテレビ、タブレット
+.\gradlew.bat :app:assembleRelease -PtargetAbi=arm64-v8a -x lintVitalRelease --console=plain
+
+# universal：targetAbi なし
+.\gradlew.bat :app:assembleRelease -x lintVitalRelease --console=plain
 ```
 
-単一 ABI のみビルド：
-
-```powershell
-.\build-release.bat armeabi-v7a
-.\build-release.bat arm64-v8a
-```
-
-Release APK は以下に保存されます。
+どのビルドも出力ファイル名は同じなので、ビルド直後にリネームして退避してください（次のビルドで上書きされます）。
 
 ```text
-%USERPROFILE%\.gradle\bilitv-native-build\release-apks\
+%USERPROFILE%\.gradle\bilitv-native-build\app\outputs\apk\release\app-release.apk
 ```
 
-ファイル名は `BiliTVNative-armeabi-v7a-release.apk`、`BiliTVNative-arm64-v8a-release.apk` です。Release では R8、リソース削減、言語リソースフィルタ、控えめな Baseline Profile を有効にしています。
+ルートディレクトリは `-PbilitvBuildRoot=<ディレクトリ>` で変更できます。公開時のファイル名は `BiliTVNative-v<バージョン>-fix-<abi>.apk`、universal は `-universal` です。
+
+`build-release.bat` は上記 3 種類に対応しています。引数なしでは `armeabi-v7a` → `arm64-v8a` の順にビルドし、`.\build-release.bat universal` で universal パッケージをビルドします。APK はすべて `%USERPROFILE%\.gradle\bilitv-native-build\release-apks\` にコピーされます。
+
+Release では R8、リソース削減、言語リソースフィルタ、控えめな Baseline Profile を有効にしています。
 
 ## 技術スタック
 
