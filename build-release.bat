@@ -36,21 +36,33 @@ echo.
 echo Release APKs are ready:
 if exist "%OUTPUT_DIR%\BiliTVNative-armeabi-v7a-release.apk" echo   %OUTPUT_DIR%\BiliTVNative-armeabi-v7a-release.apk
 if exist "%OUTPUT_DIR%\BiliTVNative-arm64-v8a-release.apk" echo   %OUTPUT_DIR%\BiliTVNative-arm64-v8a-release.apk
+if exist "%OUTPUT_DIR%\BiliTVNative-universal-release.apk" echo   %OUTPUT_DIR%\BiliTVNative-universal-release.apk
 if not "%CI%"=="1" pause
 exit /b 0
 
 :build_abi
 set "TARGET_ABI=%~1"
 
+if /i "%TARGET_ABI%"=="universal" goto build_universal
+
 if /i not "%TARGET_ABI%"=="armeabi-v7a" if /i not "%TARGET_ABI%"=="arm64-v8a" (
   echo Unsupported release ABI: %TARGET_ABI%
-  echo Supported values: armeabi-v7a, arm64-v8a
+  echo Supported values: armeabi-v7a, arm64-v8a, universal
   exit /b 1
 )
 
 echo Building target ABI: %TARGET_ABI%
 call "%~dp0gradlew.bat" :app:assembleRelease -PtargetAbi=%TARGET_ABI%
 if errorlevel 1 exit /b 1
+goto copy_apk
+
+:build_universal
+set "TARGET_ABI=universal"
+echo Building universal APK (armeabi-v7a + arm64-v8a, no targetAbi)...
+call "%~dp0gradlew.bat" :app:assembleRelease
+if errorlevel 1 exit /b 1
+
+:copy_apk
 
 if not exist "%SOURCE_APK%" (
   echo Release APK was not generated: %SOURCE_APK%
