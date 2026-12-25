@@ -27,6 +27,9 @@ if "%~1"=="" (
 
   call :build_abi arm64-v8a
   if errorlevel 1 goto failed
+
+  call :build_abi universal
+  if errorlevel 1 goto failed
 ) else (
   call :build_abi "%~1"
   if errorlevel 1 goto failed
